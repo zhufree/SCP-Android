@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""从旧图标 res/drawable/ic_launcher.jpg 抠出白色 SCP 标志，生成自适应图标前景。
+"""从启动图标 res/drawable/ic_launcher.jpg 抠出白色 SCP 标志，生成启动页使用的标志图。
 
 用法（需要 Pillow、numpy）：python3 tools/make_adaptive_icon.py
-输出：app/src/main/res/drawable-nodpi/ic_launcher_foreground.png（432x432，透明底白色标志，位于 66dp 安全区内）
-同一张 PNG 也作为 monochrome 层（Android 13 主题图标只取 alpha）。背景是 drawable/ic_launcher_background.xml 的矢量渐变。
+输出：app/src/main/res/drawable-nodpi/ic_launcher_foreground.png（432x432，透明底白色标志，居中且四周留白）
+该 PNG 只用于启动页；启动图标直接使用原图 ic_launcher.jpg。
 """
 from pathlib import Path
 
@@ -12,7 +12,7 @@ from PIL import Image, ImageFilter
 
 RES = Path(__file__).resolve().parent.parent / "app/src/main/res"
 CANVAS = 432          # 108dp * 4
-LOGO_DP = 64          # 标志宽度，安全区直径 66dp
+LOGO_DP = 64          # 标志宽度（按 108dp 画布计）
 
 
 def main():

@@ -29,26 +29,26 @@
 
 ### `scp_type` 取值（`SCPConstants.ScpType`）与内置库条目数
 
-内置目录共 35,811 条。表中“—”表示内置目录没有该类型的行。
+内置目录共 36,100 条。表中“—”表示内置目录没有该类型的行。
 
 | 值 | 常量 | 内置库条数 |
 | --- | --- | --- |
-| 1 | `SAVE_SERIES`（SCP 系列） | 10994 |
+| 1 | `SAVE_SERIES`（SCP 系列） | 10996 |
 | 2 | `SAVE_SERIES_CN`（SCP-CN 系列） | 4999 |
 | 3 / 4 | `SAVE_JOKE` / `SAVE_JOKE_CN` | 474 / 182 |
-| 5 / 6 | `SAVE_EX` / `SAVE_EX_CN` | 67 / 49 |
-| 7 / 8 | `SAVE_TALES` / `SAVE_TALES_CN` | 3366 / 5339 |
+| 5 / 6 | `SAVE_EX` / `SAVE_EX_CN` | 67 / 46 |
+| 7 / 8 | `SAVE_TALES` / `SAVE_TALES_CN` | 3369 / 5345 |
 | 9 / 10 | `SAVE_CANON` / `SAVE_CANON_CN` | 43 / 25 |
 | 11 / 12 | `SAVE_STORY_SERIES` / `SAVE_STORY_SERIES_CN` | 151 / 56 |
-| 13 | `SAVE_REPORT` | 493 |
+| 13 | `SAVE_REPORT` | 757 |
 | 14 | `SAVE_ANOMALOUS_CN` | 26 |
 | 15 | `SAVE_SHORT_STORY` | 7 |
 | 16 | `SAVE_LIBRARY_PAGE` | 5 |
-| 17 | `SAVE_GOI` | 1228 |
-| 18 | `SAVE_ART` | 1379 |
+| 17 | `SAVE_GOI` | 1229 |
+| 18 | `SAVE_ART` | 1388 |
 | 19 / 20 | `SAVE_CONTEST` / `SAVE_CONTEST_CN` | 60 / 66 |
 | 21 / 22 | `SAVE_WANDER` / `SAVE_WANDER_CN` | 565 / 1592 |
-| 23 | `SAVE_INTERNATIONAL` | 2958 |
+| 23 | `SAVE_INTERNATIONAL` | 2965 |
 | 24 | `SAVE_INFO_PAGE` | 21 |
 | 100 / 101 | `SAVE_OFFSET` / `SAVE_TALES_BY_TIME` | 1666 / — |
 

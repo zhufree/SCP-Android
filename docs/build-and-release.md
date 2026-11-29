@@ -103,11 +103,11 @@ versionName = '0.3.5'
 
 `remote/discover/discover.json` 是两个页面共用的版本 1 清单。Gradle 直接将此文件打包为 `assets/discover.json`。线上清单位于 `https://scp-data.zhufree.fun/app/discover.json`，图片位于同域的 `/app/images/`。
 
-更新 `remote/discover/` 时，新图片的文件名加上内容摘要，更新 JSON 中的图片地址，并提升 `updated_at`。在仓库根目录用 Wrangler 先上传新图片，再上传 JSON。`R2_BUCKET` 填该域名对应的桶名，`IMAGE_NAME` 填新图片文件名，MIME 类型按图片格式填写。[Wrangler R2 命令参考](https://developers.cloudflare.com/r2/reference/wrangler-commands/)
+更新 `remote/discover/` 时，新图片的文件名加上内容摘要，更新 JSON 中的图片地址，并提升 `updated_at`。在仓库根目录用 Wrangler 先上传新图片，再上传 JSON。`R2_BUCKET` 填该域名对应的桶名，`IMAGE_NAME` 填新图片文件名，`IMAGE_TYPE` 填与该文件格式一致的 MIME 类型：`.png` 填 `image/png`，`.jpg`/`.jpeg` 填 `image/jpeg`，`.webp` 填 `image/webp`，`.gif` 填 `image/gif`，其他格式填对应的 `image/*` 类型。上传多张图片时，逐张设置 `IMAGE_NAME` 和 `IMAGE_TYPE`。[Wrangler R2 命令参考](https://developers.cloudflare.com/r2/reference/wrangler-commands/)
 
 ```bash
 wrangler r2 object put "$R2_BUCKET/app/images/$IMAGE_NAME" --remote \
-  --file "remote/discover/images/$IMAGE_NAME" --content-type image/png \
+  --file "remote/discover/images/$IMAGE_NAME" --content-type "$IMAGE_TYPE" \
   --cache-control "public, max-age=31536000, immutable"
 wrangler r2 object put "$R2_BUCKET/app/discover.json" --remote \
   --file remote/discover/discover.json --content-type application/json \

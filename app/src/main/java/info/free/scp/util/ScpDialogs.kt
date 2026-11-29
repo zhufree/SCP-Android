@@ -5,7 +5,6 @@ import android.text.InputType
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.AttrRes
@@ -194,7 +193,8 @@ object ScpDialogs {
                 isSingleLine = false
             }
         }
-        layout.addView(edit, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        // TextInputLayout 把这份参数原样交给内部输入框容器，随后按 LinearLayout.LayoutParams 强转，传别的类型会闪退
+        layout.addView(edit, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         return layout
     }
 

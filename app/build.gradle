@@ -8,6 +8,31 @@ apply plugin: 'kotlinx-serialization'
 apply plugin: 'com.google.devtools.ksp'
 apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 
+abstract class CopyDiscoverAsset extends DefaultTask {
+    @InputFile
+    @PathSensitive(PathSensitivity.NONE)
+    abstract RegularFileProperty getSourceFile()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDirectory()
+
+    @TaskAction
+    void copyAsset() {
+        def destination = outputDirectory.file('discover.json').get().asFile
+        destination.parentFile.mkdirs()
+        java.nio.file.Files.copy(sourceFile.get().asFile.toPath(), destination.toPath(),
+            java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def copyDiscoverAsset = tasks.register("copy${variant.name.capitalize()}DiscoverAsset", CopyDiscoverAsset) {
+            sourceFile.set(rootProject.layout.projectDirectory.file('remote/discover/discover.json'))
+        }
+        variant.sources.assets.addGeneratedSourceDirectory(copyDiscoverAsset) { it.outputDirectory }
+    }
+}
 
 android {
     compileSdk = 37

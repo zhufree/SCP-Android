@@ -34,15 +34,15 @@ private const val VALID_DETAIL_PROBE = """
 internal fun requireFullDetailSource(hasTable: (String) -> Boolean, scalar: (String) -> String) {
     require(!hasTable("spider_meta") ||
         scalar("SELECT EXISTS(SELECT 1 FROM spider_meta WHERE key = 'part_id')") == "0") {
-        "这是正文分块，请前往我的 → 阅读设置 → 正文分块安装"
+        "这是正文分块，请前往我的 → 本地数据 → 正文分块安装"
     }
-    require(!hasTable("x_part_state") && !hasTable("x_detail_part")) { "请选择整库发布文件" }
+    require(!hasTable("x_part_state") && !hasTable("x_detail_part")) { "不是整库发布文件" }
 }
 
 internal fun probeDetailDatabase(file: File, requireContent: Boolean, query: (String) -> Boolean) {
     requireNonEmpty(file)
     if (requireContent) {
-        require(query(VALID_DETAIL_PROBE)) { "正文库没有可读取的正文，请选择非空的整库发布文件" }
+        require(query(VALID_DETAIL_PROBE)) { "正文库没有可读取的正文" }
     } else {
         // A merged snapshot can be empty. Opening Room and querying its schema is enough.
         query("SELECT link, detail, not_found, tags FROM scp_detail LIMIT 0")

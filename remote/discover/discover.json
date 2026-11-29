@@ -1,0 +1,121 @@
+{
+  "version": 1,
+  "updated_at": "2026-11-29",
+  "games": [
+    {
+      "name": "【SCP】器关的彷徨",
+      "desc": "——“你相信眼前的现实吗？”当SCP基金会行动之时，您将成为『MA13号计划』的见证人。",
+      "type": "PC",
+      "platform": "steam",
+      "link": "https://store.steampowered.com/app/836940/SCP_The_will_of_a_single_TaleDEMOver/",
+      "cover": "https://scp-data.zhufree.fun/app/images/will-70883039.jpg",
+      "delisted": false
+    },
+    {
+      "name": "Daughter of Shadows: An SCP Breach Event",
+      "desc": "玩家扮演一个被称为SCP-029的危险而强大的女孩。在设施大范围停电后，许多SCP突破收容并继续在整个设施中造成严重破坏。 SCP-029必须利用她的精神控制力量生存并找到逃离设施的方法。",
+      "type": "PC",
+      "platform": "steam",
+      "link": "https://store.steampowered.com/app/449820/",
+      "cover": "https://scp-data.zhufree.fun/app/images/shadows-212c3b62.jpg",
+      "delisted": false
+    },
+    {
+      "name": "SCP-087: Recovered document",
+      "desc": "SCP-087: Recovered documents 第一人称恐怖游戏，讲述了一个机密项目的故事。",
+      "type": "PC",
+      "platform": "steam",
+      "link": "https://store.steampowered.com/app/765180/",
+      "cover": "https://scp-data.zhufree.fun/app/images/scp087doc-d49a9323.jpg",
+      "delisted": false
+    },
+    {
+      "name": "SCP - Containment Breach",
+      "desc": "SCP - Containment Breach 是一个用Blitz3D编写的免费生存恐怖游戏",
+      "type": "PC",
+      "platform": "none",
+      "link": "https://www.scpcbgame.com/",
+      "cover": "https://scp-data.zhufree.fun/app/images/cb-1783cf62.png",
+      "delisted": false
+    },
+    {
+      "name": "SCP-087-B",
+      "desc": "SCP-087-B是一个基于SCP-087的小型实验性恐怖游戏。你会发现自己身处一组随机生成的黑暗走廊和楼梯，下面隐藏着一些东西，你唯一的路是深入到黑暗中。\n你可以走多远？",
+      "type": "PC",
+      "platform": "直接下载",
+      "link": "https://www.scpcbgame.com/scp-087-b.html",
+      "cover": "https://scp-data.zhufree.fun/app/images/scp087b-b21ac3fb.jpg",
+      "delisted": false
+    },
+    {
+      "name": "SCP - Containment Breach",
+      "desc": "使用Unity制作的SCP - Containment Breach手机版",
+      "type": "mobile",
+      "platform": "Google Play",
+      "link": "https://pan.baidu.com/s/1WrCWgMYnhZZUfAlpkv-P6A",
+      "cover": "https://scp-data.zhufree.fun/app/images/cb-1783cf62.png",
+      "delisted": true
+    },
+    {
+      "name": "SCP: Breach 2D",
+      "desc": "检查你是否能活下来，并可能逃离危险的SCP综合体！ 目前游戏有：SCP-173|SCP-106|SCP-966|SCP-714|SCP-096。",
+      "type": "mobile",
+      "platform": "Google Play",
+      "link": "https://play.google.com/store/apps/details?id=com.IntelligentCat.SCP2D",
+      "cover": "https://scp-data.zhufree.fun/app/images/breach2d-253f9f81.png",
+      "delisted": true
+    },
+    {
+      "name": "SCP-087-B",
+      "desc": "SCP-087-B手机版",
+      "type": "mobile",
+      "platform": "Google Play",
+      "link": "https://play.google.com/store/apps/details?id=com.skymidnight.scp087b",
+      "cover": "https://scp-data.zhufree.fun/app/images/mobile087b-bf5471b4.png",
+      "delisted": true
+    },
+    {
+      "name": "The Lost Signal: SCP",
+      "desc": "在这个3D游戏中调查，其中有很大的作用，并精心制作的3D图形超自然的活动！\n有趣的任务和爬行的怪物等待着你！新的工件或在每次更新超自然事件！",
+      "type": "mobile",
+      "platform": "Google Play",
+      "link": "https://play.google.com/store/apps/details?id=com.BezglasnyAA.SCP1499",
+      "cover": "https://scp-data.zhufree.fun/app/images/lostsignal-96b6299a.png",
+      "delisted": false
+    },
+    {
+      "name": "SCP: Run",
+      "desc": "逃出工厂！逃离SCP-173和SCP-106和SCP-049和SCP-1048和SCP-1048-A。",
+      "type": "mobile",
+      "platform": "Google Play",
+      "link": "https://pan.baidu.com/s/1Hz9UVVt1svPYp6VN_8w_EA",
+      "cover": "",
+      "delisted": true
+    },
+    {
+      "name": "SCP: Site-19",
+      "desc": "欢迎来到Site-19。\nSite-19是目前运营中最大的基础设施，包含数百个安全和欧几里德级异常。此设施中包含的物体（某些SCP尚未在游戏中）包括：SCP-055，SCP-131，SCP-173，SCP-387，SCP-668，SCP-931。",
+      "type": "mobile",
+      "platform": "Google Play",
+      "link": "https://play.google.com/store/apps/details?id=com.FiveUpreme.Site19",
+      "cover": "https://scp-data.zhufree.fun/app/images/site19-8d4297f6.jpg",
+      "delisted": true
+    },
+    {
+      "name": "SCP-087-Remake Horror Quest",
+      "desc": "作为测试对象（d类员工），你派人去调查与SCP-087的编号的对象。游戏一开始用深色的楼梯，路径沿着伴随着可怕的声音。很多困难的解决方案，有趣的谜题会遇到自己的方式，以及怪物渴望抓住你。",
+      "type": "mobile",
+      "platform": "Google Play",
+      "link": "https://play.google.com/store/apps/details?id=com.Jokerzv.SCP087Remake",
+      "cover": "https://scp-data.zhufree.fun/app/images/remake087-238eae29.png",
+      "delisted": true
+    }
+  ],
+  "portals": [
+    {
+      "title": "中分官网",
+      "url": "https://scp-wiki-cn.wikidot.com/",
+      "logo": "https://scp-data.zhufree.fun/app/images/portal-wiki-a7633245.png"
+    }
+  ]
+}

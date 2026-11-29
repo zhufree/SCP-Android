@@ -31,7 +31,6 @@ import info.free.scp.util.ScpDialogs
 import info.free.scp.util.ThemeUtil
 import info.free.scp.util.ThemeUtil.DAY_THEME
 import info.free.scp.util.ThemeUtil.NIGHT_THEME
-import info.free.scp.util.Utils
 import info.free.scp.util.copyFileFromUri
 import info.free.scp.util.privatePictureDir
 import info.free.scp.view.base.BaseFragment
@@ -94,7 +93,6 @@ class UserFragment : BaseFragment() {
                         },
                         onOpenLocalData = { startActivity(Intent(requireContext(), DownloadActivity::class.java)) },
                         onOpenAbout = { startActivity(Intent(requireContext(), AboutAppActivity::class.java)) },
-                        onOpenQuery = { Utils.openUrl(userPreferences.queryLink) },
                         onOpenOtherWork = { startActivity(Intent(requireContext(), OtherAppActivity::class.java)) },
                         onOpenDonation = { startActivity(Intent(requireContext(), DonationQrActivity::class.java)) },
                         onOpenMoreHistory = { startActivity(Intent(requireContext(), LaterAndHistoryActivity::class.java)) },

@@ -1,4 +1,4 @@
-package info.free.scp.ui.settings
+package info.free.scp.ui.user
 
 import info.free.scp.data.update.DataUpdateState
 import info.free.scp.data.update.DetailPart

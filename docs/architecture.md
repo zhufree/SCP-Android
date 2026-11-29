@@ -29,8 +29,9 @@
 | `random` | `RandomRepository` | 随机批次获取与过滤（隐藏已读、缺失离线正文），桌面小部件复用 |
 | `direct` | `DirectDocumentRepository` | 编号直达：离线查本地库，在线走 `/get_direct` |
 | `feed` | `FeedRepository`、`FeedIndexState` | 最近更新/最高评分（仅在线接口）；首页用 `FeedIndexUiState`（每个区块 Loading/Content/Empty/Failed）区分加载中、成功、空、失败 |
+| `discover` | `DiscoverRepository` | 游戏和传送门使用上次有效缓存或 APK 内置清单，后台从 R2 刷新 |
 | `update` | `DataUpdates`、`UpdateDatabases`、`DetailPartImporter` | Release 检查、校验、冷启动安装、正文事务合并 |
-| `backup` | `AppDataBackupRepository`、`BackupFilePlan` | 详情库导入、个人数据备份/恢复（SAF） |
+| `backup` | `AppDataBackupRepository`、`BackupFilePlan` | 个人数据备份/恢复（SAF） |
 | `settings` | `DetailSettingsStore`、`PreferenceSettingsStore`、`ReadSettingValues` | 对 `PreferenceUtil` 的语义化封装；`ReadSettingValues.kt` 放阅读设置的键、字号档位和繁简/编号的兼容读写（纯函数，有 JVM 测试） |
 | `user` | `UserDashboardRepository` | “我的”页面统计与最近历史 |
 
@@ -55,7 +56,7 @@ Manifest 将 `MainActivity` 声明为 LAUNCHER，并注册了 `FileProvider`（`
 | 首页 | 公告、分类入口（`GroupListActivity` → `DocListActivity`）、最近原创/翻译（“查看更多”→`FeedActivity`）、最高评分（`TopRatedActivity`）、Tag（`TagCloudActivity`） |
 | 搜索栏 | 胶囊内右侧两个图标：编号直达（`DirectActivity`）、随机（下拉 4 项 → `RandomActivity`）；回车 → 标题/全文搜索（`SearchActivity`） |
 | 待读 | 待读列表、收藏夹（`LikeListActivity`）、待读导入 |
-| 我的 | 草稿（`DraftListActivity`）、游戏（`GameListActivity`）、传送门（`PortalListActivity`）、设置（`SettingsActivity`）、离线与备份（`DownloadActivity`）、关于、其他作品、捐赠、历史（`LaterAndHistoryActivity`） |
+| 我的 | 草稿（`DraftListActivity`）、游戏（`GameListActivity`）、传送门（`PortalListActivity`）、阅读设置（`SettingsActivity`）、本地数据（`DownloadActivity`）、关于、其他作品、捐赠、历史（`LaterAndHistoryActivity`） |
 | 阅读 | `DetailActivity`（WebView 阅读页） |
 
 ## 3. 数据来源与数据流
@@ -66,24 +67,24 @@ Manifest 将 `MainActivity` 声明为 LAUNCHER，并注册了 `FileProvider`（`
                                         │            └→ HtmlParserService → scp-wiki-cn.wikidot.com（评论）
                                         └──────────── 本地 ─────────────┐
                                           ScpDatabase    目录（内置 / Release）
-                                          DetailDatabase 正文（分块 / 整库导入，离线模式）
+                                          DetailDatabase 正文（分块，离线模式）
                                           AppInfoDatabase 用户数据
                                           SharedPreferences 设置/积分/Cookie
 ```
 
 - **目录**：`ScpDatabase` 在冷启动中安装较新的内置库或已校验的 Release 暂存文件。Room 开库并读取 `scps` 失败时隔离旧库，从 assets 重装。目录可读后才向分类、搜索、上下篇、编号直达和随机入口提供 DAO。分类列表保留目录行，搜索和随机按规范链接保留第一条。
-- **正文**：成功安装整库或分块后启用离线优先。按文章键读取正文、Tag 和 `not_found`。本地缺页或读取出错时，联网调用 `GET /get_detail/{link}`、`GET /get_scp_tag/{link}`，必要时加载原网页。无网络和 404 均有明确提示。换篇清空 WebView、Tag 和评论状态，并取消旧篇请求。全文搜索和本地 Tag 检索覆盖已安装正文。
+- **正文**：本地正文库可用时启用离线优先。按文章键读取正文、Tag 和 `not_found`。本地缺页或读取出错时，联网调用 `GET /get_detail/{link}`、`GET /get_scp_tag/{link}`，必要时加载原网页。无网络和 404 均有明确提示。换篇清空 WebView、Tag 和评论状态，并取消旧篇请求。全文搜索和本地 Tag 检索覆盖已安装正文。
   - `DetailActivity` 把正文交给 `DetailHtmlComposer` 拼上 `assets` 内的 `style.css`、`jquery-ui.min.js`、`init.combined.js`、`tabview-min.js`、`WIKIDOT.combined.js`（夜间模式再加 `darkreader.min.js`），用 `loadDataWithBaseURL("file:///android_asset/", …)` 渲染。
 - **评论**：始终在线。`HtmlParserService` 用 OkHttp 请求 `https://scp-wiki-cn.wikidot.com/<页面>`，找到讨论链接后用 jsoup 解析帖子；请求带用户在详情页 Cookie 对话框中保存的 `Cookie` 与 `User-Agent`（`PreferenceUtil.getCookie/getAgent`）。
-- **最近更新 / 最高评分 / 首页 Feed**：仅在线，走后端接口（见下表）。离线数据库不包含这些页面（`download_notice` 文案）。
+- **最近更新 / 最高评分 / 首页 Feed**：仅在线，走后端接口（见下表）。离线数据库不包含这些页面（`local_parts_summary` 文案）。
 - **用户数据**：`AppInfoDatabase`（`scp_info.db`）是进程级单例，保存收藏、收藏夹、已读、待读/历史、草稿。积分、昵称、职位等在 SharedPreferences（`level`、`app`、`init` 等文件）。
 - **远程配置**：`ScpApplication.database` 指向 Firebase Realtime Database（地址来自 `PrivateConstants.FIREBASE_URL`）。
-  - `UpdateManager.getConfig()` 读 `config` 节点：`app_version`（与 `BuildConfig.VERSION_CODE` 比较，较大则弹更新对话框）、`update_desc`、`update_link`、`notice`、`api_url`、`query_link`。
-  - `FireViewModel` 读 `games`、`portals` 节点（游戏列表、站点传送门）。
+  - `UpdateManager.getConfig()` 读 `config` 节点：`app_version`（与 `BuildConfig.VERSION_CODE` 比较，较大则弹更新对话框）、`update_desc`、`update_link`、`notice`、`api_url`。
+- **游戏与传送门**：先显示上次成功缓存，其次使用 APK 内置清单。后台从 R2 刷新，成功后更新页面和缓存。[数据来源与更新方法](build-and-release.md#游戏与传送门数据)
 
-`UpdateManager.checkAppData()` 和“设置 → 检查数据更新”共享 `DataUpdates`。自动联网检查间隔为 24 小时，设置页可主动检查或读取上次有效清单。如果本地已有清单但无法解析，下次联网检查会立即重新拉取，包括启动时的自动检查。目录库在不计费网络自动下载，计费网络需要用户确认。正文只在点击时下载，默认仅 Wi-Fi，可在设置中关闭。下载进度与待冷启动安装状态通过应用级 `StateFlow` 显示。下载期间设置页保持常亮，离开页面后进程内任务继续运行，后台运行和息屏联网受系统限制。
+`UpdateManager.checkAppData()` 和“本地数据 → 检查数据更新”共享 `DataUpdates`。自动联网检查间隔为 24 小时，本地数据页可主动检查或读取上次有效清单。如果本地已有清单但无法解析，下次联网检查会立即重新拉取，包括启动时的自动检查。目录库在不计费网络自动下载，计费网络需要用户确认。正文只在点击时下载，默认仅 Wi-Fi，可在本地数据页关闭。下载进度与待冷启动安装状态通过应用级 `StateFlow` 显示。下载期间本地数据页保持常亮，离开页面后进程内任务继续运行，后台运行和息屏联网受系统限制。
 
-正文合并使用独立 SQLite 连接，以块文件为主库，`ATTACH` 本地正文库后执行一个写事务。失败时自动改为游标分批复制，行上限约 2 MB。分块合并与整库 SAF 导入使用同一互斥锁。
+正文合并使用独立 SQLite 连接，以块文件为主库，`ATTACH` 本地正文库后执行一个写事务。失败时自动改为游标分批复制，行上限约 2 MB。分块合并在互斥锁内重读安装状态。旧版本已暂存的整库在下次冷启动时安装，待安装期间暂停分块安装。
 
 运行期用共享的 `normalizeLink` 处理链接键，包括目录与正文查询、搜索结果打开和用户状态读写。用户库版本为 8，7→8 使用独立的固定规则更新历史、待读、收藏和已读键，并合并同一文章的用户状态。SAF 恢复在暂存副本上执行同一升级链，冷启动验证新库后提交替换。Activity 重建和暂存恢复期间继续使用进程内的用户库及草稿订阅。具体规则见 [数据库表结构说明](database.md)。
 
@@ -137,9 +138,9 @@ Manifest 将 `MainActivity` 声明为 LAUNCHER，并注册了 `FileProvider`（`
 
 JVM 单元测试位于 `app/src/testDefaultProductionDebug/java`，覆盖 Repository、解析器、详情菜单动作、链接规范化和 v8 合并规则。
 
-## 7. 首页、设置与个人页
+## 7. 首页、设置、本地数据与个人页
 
-三页通过 `MaterialTheme.colorScheme` 或 `ThemeUtil` 取色。
+这些页面通过 `MaterialTheme.colorScheme` 或 `ThemeUtil` 取色。
 
 **首页**（`view/home/HomeFragment` + `HomePageFragment`）
 
@@ -149,25 +150,31 @@ JVM 单元测试位于 `app/src/testDefaultProductionDebug/java`，覆盖 Reposi
 
 **设置页**（`view/user/SettingsActivity` + `ui/settings/*`）
 
-- `SettingsActivity` 继承 `BaseActivity`，通过 Compose `SettingsScreen` 展示设置。
-- `SettingsUpdateModel.kt` 从 `DataUpdateState` 派生状态横幅、分块行状态和已装计数。「检查数据更新」在缓存目录需要计费网络确认时调用 `UpdateManager.confirmCatalogDownload`，否则调用 `check(manual = true)`。
+- `SettingsActivity` 继承 `BaseActivity`，通过 Compose `SettingsScreen` 展示目录设置和阅读设置两组。
+- 分组标题、分组卡片、分隔线和开关行在 `ui/common/GroupedList.kt`，与本地数据页共用。
+
+**本地数据页**（`view/user/DownloadActivity` + `ui/user/DownloadScreen`）
+
+- 依次为数据更新、正文分块、备份个性化数据。数据更新和分块行在 `ui/user/DataUpdateSection.kt`。
+- `ui/user/SettingsUpdateModel.kt` 从 `DataUpdateState` 派生状态横幅、分块行状态和已装计数。「检查数据更新」在缓存目录需要计费网络确认时调用 `UpdateManager.confirmCatalogDownload`，否则调用 `check(manual = true)`。
+- 页面回到前台时调用 `DataUpdates.refresh()`。开始传输时列表滚动到“数据更新”。
+- “正文仅 Wi-Fi 下载”开关默认开启，存放在 `data_updates`，由 `DataUpdates.wifiOnly` 管理。
 
 ### 阅读偏好
 
-除 Wi-Fi 下载开关外，以下偏好存放在 `read_settings`。
+以下偏好存放在 `read_settings`。
 
 | 键 | 类型 | 说明 |
 | --- | --- | --- |
 | `hide_finished_article` | Boolean，默认 false | 隐藏已读文档，由 `ScpCatalogRepository` 和 `RandomRepository` 读取 |
 | `detail_text_size` | String，默认 `"16px"` | `DetailHtmlComposer` 将字号写入正文 CSS。设置页提供 12/14/16/18/20 五档，其他值按最接近的档位显示 |
 | `detail_hanz_type` | String，`"0"` 简体、`"1"` 繁体 | `readHanzType()` 兼容 String 和 Int 读取，写入时用 String。繁体正文由 `JChineseConvertor.s2t` 转换，转换失败时保留原文 |
-| Wi-Fi 下载开关 | Boolean，默认 true | 存放在 `data_updates`，由 `DataUpdates.wifiOnly` 管理 |
 
 **“我的”页**（`UserFragment` 与 `UserDashboardScreen`）
 
 - 标题栏提供日夜切换。档案卡显示代号、编号、职务、已读和收藏数。
 - 编号首次读取时随机生成（0–599），写入 `level` 的 `user_code` 后复用。
-- 页面入口按四列布局，由 `entryRowSpans()` 计算每项跨度。
+- 页面入口为 6 项时按三列布局，其余按四列（`entryColumns()`），由 `entryRowSpans()` 计算每项跨度。
 
 ## 8. 弹窗、菜单与提示
 
@@ -180,7 +187,7 @@ Compose 页面使用 `ui/common/Dialogs.kt` 中的 Material 3 组件，View 宿�
 | 确认一个决定（含危险操作） | 对话框。删除/清空/覆盖类用错误色确认键（Compose：`ScpConfirmDialog(destructive = true)`） |
 | 文字输入 | 对话框 + 描边输入框 + 浮动标签（`ScpInputDialog` / `ScpDialogs.showInput`）；`allowBlank = false` 时空输入禁用确认键并提示 |
 | 必须选一项的短列表（≤ 6 项，如职业、了解程度） | M3 简单对话框（`ScpDialogs.showChoice`） |
-| 从列表里选一个去执行（选收藏夹、选下载线路、长按条目的操作） | 底部面板（Compose `ScpActionSheet` = `ModalBottomSheet`；View `ScpDialogs.showActionSheet` = `BottomSheetDialog`）；点选即关闭。长标题（文章名）作为面板标题，最多两行 |
+| 从列表里选一个去执行（选收藏夹、长按条目的操作） | 底部面板（Compose `ScpActionSheet` = `ModalBottomSheet`；View `ScpDialogs.showActionSheet` = `BottomSheetDialog`）；点选即关闭。长标题（文章名）作为面板标题，最多两行 |
 | 锚定在按钮旁的短菜单（随机类型、文章页更多） | `ScpDropdownMenu` + `ScpMenuItem`（12dp 圆角、`surfaceContainerHigh`、前置图标、可勾选项在行尾显示对勾），分组用 `HorizontalDivider` |
 | 操作后的轻量反馈 | `ScpDialogs.snackbar(activity, msg)`；Compose 页面用 `SnackbarHostState`。页面马上要关闭、或跨应用跳转时（草稿保存失败、捐赠跳转提示）继续用 `Toast` |
 

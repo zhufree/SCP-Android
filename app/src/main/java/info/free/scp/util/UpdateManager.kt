@@ -85,7 +85,6 @@ class UpdateManager(private var activity: BaseActivity) {
             updateLink = it.child("update_link").getValue<String>()
             PreferenceUtil.setNotice(it.child("notice").getValue<String>() ?: "")
             PreferenceUtil.setApiUrl(it.child("api_url").getValue<String>() ?: "")
-            PreferenceUtil.setQueryLink(it.child("query_link").getValue<String>() ?: "")
             if (currentVersionCode < newVersionCode && !activity.isFinishing) {
                 Log.i("scp", "current = $currentVersionCode, new = $newVersionCode, 需要升级")
                 ScpDialogs.builder(activity)

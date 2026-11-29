@@ -36,7 +36,7 @@ internal class DetailPartImporter(private val databases: UpdateDatabases) {
 
     fun install(file: File, manifest: UpdateManifest, part: DetailPart) = synchronized(DETAIL_IMPORT_LOCK) {
         check(!databases.legacyDetailPending) { "请先重启应用以完成整库导入" }
-        // Read again under the same lock as the legacy import path.
+        // Read the inventory again under the install lock.
         val installed = inventory().parts
         require(installed.values.none { it.version.toInt() > manifest.partsVersion.toInt() }) {
             "清单分块规则早于设备已安装的版本"

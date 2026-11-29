@@ -8,7 +8,6 @@ interface UserPreferencesStore {
     /** 稳定的“编号”，首次读取时生成并保存。 */
     val userCode: Int
     val showOtherWork: Boolean
-    val queryLink: String
     val hasAcceptedPrivacy: Boolean
 
     fun saveNickname(nickname: String)
@@ -59,9 +58,6 @@ class PreferenceSettingsStore :
 
     override val showOtherWork: Boolean
         get() = PreferenceUtil.getShowMeal()
-
-    override val queryLink: String
-        get() = PreferenceUtil.getQueryLink()
 
     override val hasAcceptedPrivacy: Boolean
         get() = PreferenceUtil.hasCheckPrivacy()

@@ -15,6 +15,12 @@ class EntryGridLayoutTest {
     }
 
     @Test
+    fun sixEntriesFillTwoRowsOfThree() {
+        assertEquals(listOf(listOf(1, 1, 1), listOf(1, 1, 1)), entryRowSpans(6, entryColumns(6)))
+        assertEquals(4, entryColumns(7))
+    }
+
+    @Test
     fun otherCounts() {
         assertEquals(emptyList<List<Int>>(), entryRowSpans(0))
         assertEquals(listOf(listOf(1, 1, 1, 1)), entryRowSpans(4))

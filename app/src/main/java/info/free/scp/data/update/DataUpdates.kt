@@ -40,7 +40,7 @@ internal data class DataUpdateState(
     val lastTransferKind: TransferKind? = null,
     val busy: Boolean = false,
     val status: String = "",
-    /** 最近一次操作失败（[status] 是失败原因），设置页据此显示错误色和“重试”。 */
+    /** 最近一次操作失败（[status] 是失败原因），本地数据页据此显示错误色和“重试”。 */
     val failed: Boolean = false
 )
 

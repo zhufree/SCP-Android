@@ -62,7 +62,7 @@ object ScpDialogs {
         .show()
 
     /**
-     * 底部操作面板：选项较多或属于“从列表里选一个去执行”的操作（选收藏夹、选下载线路）。
+     * 底部操作面板：选项较多或属于“从列表里选一个去执行”的操作（如选收藏夹）。
      * 用 M3 BottomSheetDialog，拇指够得着；一次点选即关闭。
      */
     fun showActionSheet(

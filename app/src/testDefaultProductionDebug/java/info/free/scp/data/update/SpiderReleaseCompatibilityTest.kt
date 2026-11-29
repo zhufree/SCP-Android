@@ -39,12 +39,12 @@ class SpiderReleaseCompatibilityTest {
         }
     }
 
-    @Test fun manualImportRejectsSpiderRawPartAndAcceptsBothFullExportsAndLegacy() {
+    @Test fun fullInstallRejectsSpiderRawPartAndAcceptsBothFullExportsAndLegacy() {
         val part = unpackAsset(manifest.parts.single { it.rows > 0 }.file)
-        // It has readable content and would otherwise pass the manual import check.
+        // It has readable content and would otherwise pass the full install check.
         probe(part, requireContent = true)
         val failure = assertThrows(IllegalArgumentException::class.java) { probeFullImport(part) }
-        assertTrue(failure.message.orEmpty().contains("我的 → 阅读设置 → 正文分块"))
+        assertTrue(failure.message.orEmpty().contains("我的 → 本地数据 → 正文分块"))
 
         val full = unpack("full.db.gz")
         probeFullImport(full)

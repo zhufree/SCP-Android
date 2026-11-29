@@ -73,7 +73,7 @@ fun SearchResultScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "全文搜索需要离线文档",
+                    text = "全文搜索需要先下载正文分块",
                     color = Color(ThemeUtil.darkText),
                     fontSize = 16.sp
                 )
@@ -81,7 +81,7 @@ fun SearchResultScreen(
                     modifier = Modifier.padding(top = 8.dp),
                     onClick = onOpenDownload
                 ) {
-                    Text(text = "离线文档")
+                    Text(text = "去下载")
                 }
             }
         }

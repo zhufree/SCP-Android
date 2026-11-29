@@ -22,8 +22,8 @@ APK 位于 `app/build/outputs/apk/DefaultProduction/debug/`。Android Studio 中
 
 ## 数据库与数据来源
 
-- **目录库** `scp_category_v2.db` 随 APK 内置，可通过「数据更新」安装新版目录。
-- **正文库** `scp_detail_v2.db` 可在「数据更新」中全部下载或按块安装，也可在「离线与备份」中导入整库。整库导入在下次冷启动时生效。
+- **目录库** `scp_category_v2.db` 随 APK 内置，可在「我的 → 本地数据」的「数据更新」中安装新版目录。
+- **正文库** `scp_detail_v2.db` 可在「我的 → 本地数据」的「正文分块」中全部下载或按块安装。
 - **用户库** `scp_info.db` 保存收藏、已读、待读、浏览历史和草稿。
 - SCP-Spider 从中文站抓取目录和正文，将更新清单、目录库和正文块放在同一个数据 Release 中。[最新数据 Release](https://github.com/zhufree/SCP-Spider/releases/latest) · [数据发布契约](docs/build-and-release.md#数据-release)
 

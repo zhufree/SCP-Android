@@ -99,6 +99,21 @@ versionName = '0.3.5'
 - 清单上限 64 KiB，目录和正文块的压缩包与原始库分别限 50 MiB、200 MiB。压缩包和原始库均校验大小与 SHA-256。安装正文块需原始大小的三倍加 50 MiB 可用空间。
 - `parts_version` 描述分块规则，独立于 `manifest_version` 和 `contract_version`。版本 2 使用 `scp-en`（英文 SCP）、`tales-cn`（中文故事）、`scp-cn`（中文 SCP）、`creative`（英文故事与其他创作）和 `library`（资料、竞赛与国际分部）。Android 按清单提供的顺序逐块安装，跳过本地 `parts_version` 和 `content_digest` 均匹配的块。重试只补仍需安装的块，取消时完成已经开始的合并事务。
 
+## 游戏与传送门数据
+
+`remote/discover/discover.json` 是两个页面共用的版本 1 清单。Gradle 直接将此文件打包为 `assets/discover.json`。线上清单位于 `https://scp-data.zhufree.fun/app/discover.json`，图片位于同域的 `/app/images/`。
+
+更新 `remote/discover/` 时，新图片的文件名加上内容摘要，更新 JSON 中的图片地址，并提升 `updated_at`。在仓库根目录用 Wrangler 先上传新图片，再上传 JSON。`R2_BUCKET` 填该域名对应的桶名，`IMAGE_NAME` 填新图片文件名，MIME 类型按图片格式填写。[Wrangler R2 命令参考](https://developers.cloudflare.com/r2/reference/wrangler-commands/)
+
+```bash
+wrangler r2 object put "$R2_BUCKET/app/images/$IMAGE_NAME" --remote \
+  --file "remote/discover/images/$IMAGE_NAME" --content-type image/png \
+  --cache-control "public, max-age=31536000, immutable"
+wrangler r2 object put "$R2_BUCKET/app/discover.json" --remote \
+  --file remote/discover/discover.json --content-type application/json \
+  --cache-control no-cache
+```
+
 ## 主题配色、启动页与图标
 
 ### 配色表
@@ -149,9 +164,8 @@ versionName = '0.3.5'
 
 `Theme.App.Splash` 在 Android 12+ 使用 `values-v31/themes_splash.xml` 的系统启动页属性，背景为 `@color/splash_background`，标志为 `@drawable/ic_launcher_foreground`。API 21–30 使用 `values/themes_splash.xml` 中的 `windowBackground = @drawable/splash_window`。
 
-### 自适应图标与 Android 13 主题图标
+### 启动图标
 
-- API 21–25 通过 `res/mipmap/ic_launcher(_round).xml` 使用 `res/drawable/ic_launcher.jpg`。
-- `res/mipmap-anydpi-v26/ic_launcher.xml` 与 `ic_launcher_round.xml`：`background` = `drawable/ic_launcher_background.xml`（矢量径向渐变，中心 `#14482E` → 边缘 `#0A0F0C`），`foreground` 与 `monochrome` = `drawable-nodpi/ic_launcher_foreground.png`。
-- 前景由 `tools/make_adaptive_icon.py` 生成：用 `min(R,B)` 从原图抠出白色标志，6 倍上采样、模糊、提高对比度后缩放到 64dp 宽，居中放入 432×432 透明画布（在 66dp 安全区内）。需要 Pillow 和 numpy，脚本重复运行输出逐字节一致。
-- Manifest：`android:icon="@mipmap/ic_launcher"`、`android:roundIcon="@mipmap/ic_launcher_round"`。
+- 所有 API 级别都直接使用原图 `res/drawable/ic_launcher.jpg`。
+- Manifest：`android:icon="@drawable/ic_launcher"`、`android:roundIcon="@drawable/ic_launcher"`。
+- 启动页标志 `drawable-nodpi/ic_launcher_foreground.png` 由 `tools/make_adaptive_icon.py` 生成：用 `min(R,B)` 从原图抠出白色标志，6 倍上采样、模糊、提高对比度后缩放到 64dp 宽（按 108dp 画布计），居中放入 432×432 透明画布。需要 Pillow 和 numpy，脚本重复运行输出逐字节一致。

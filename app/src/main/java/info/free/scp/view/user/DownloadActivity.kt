@@ -2,33 +2,40 @@ package info.free.scp.view.user
 
 import android.net.Uri
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import info.free.scp.R
+import info.free.scp.ScpApplication
 import info.free.scp.components.CommonTopBar
 import info.free.scp.data.backup.AndroidAppDataBackupRepository
 import info.free.scp.data.backup.AppDataBackupRepository
 import info.free.scp.ui.MainTheme
 import info.free.scp.ui.user.DownloadScreen
 import info.free.scp.util.ScpDialogs
-import info.free.scp.util.ThemeUtil
-import info.free.scp.util.Utils
+import info.free.scp.util.UpdateManager
 import info.free.scp.view.base.BaseActivity
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class DownloadActivity : BaseActivity() {
+    private val updates get() = ScpApplication.dataUpdates
     private val backupRepository: AppDataBackupRepository = AndroidAppDataBackupRepository()
-    private val selectDatabaseLauncher =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            uri?.let(::importDetailDatabase)
-        }
     private val backupDirectoryLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             uri?.let(::backupAppData)
@@ -40,8 +47,22 @@ class DownloadActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                try {
+                    updates.state.map { it.transfer != null }.distinctUntilChanged().collect { active ->
+                        if (active) window.addFlags(flag) else window.clearFlags(flag)
+                    }
+                } finally {
+                    window.clearFlags(flag)
+                }
+            }
+        }
         setContent {
             MainTheme {
+                val updateState by updates.state.collectAsState()
+                var wifiOnly by remember { mutableStateOf(updates.wifiOnly) }
                 Scaffold(
                     topBar = {
                         CommonTopBar(
@@ -49,14 +70,19 @@ class DownloadActivity : BaseActivity() {
                             onBackPressed = { finish() }
                         )
                     },
-                    containerColor = Color(ThemeUtil.containerBg)
+                    containerColor = MaterialTheme.colorScheme.background
                 ) { padding ->
                     DownloadScreen(
-                        onOpenDownload = { showDownloadRoutes() },
-                        onSelectDatabase = { selectDatabaseLauncher.launch(arrayOf("*/*")) },
-                        onOpenSpiderDoc = {
-                            Utils.openUrl("https://gj5i5wsqre.feishu.cn/docx/X8BvdDE5ioFjJDx8aQKcTMIHnMd")
+                        updateState = updateState,
+                        onCheckUpdate = ::checkUpdates,
+                        wifiOnly = wifiOnly,
+                        onWifiOnlyChange = {
+                            wifiOnly = it
+                            updates.wifiOnly = it
                         },
+                        onInstallPart = { updates.installPart(it) },
+                        onInstallAllParts = { updates.installAllParts() },
+                        onCancelDownload = { updates.cancelDownload() },
                         onBackup = { backupDirectoryLauncher.launch(null) },
                         onRestore = { restoreDirectoryLauncher.launch(null) },
                         modifier = Modifier.padding(padding)
@@ -66,30 +92,19 @@ class DownloadActivity : BaseActivity() {
         }
     }
 
-    private fun showDownloadRoutes() {
-        val downloadTitles = listOf(
-            "\u767e\u5ea6\u7f51\u76d8",
-            "\u98de\u4e66",
-            "\u5938\u514b",
-            "\u9762\u5305\u591a",
-            "Google Drive"
-        )
-        val downloadLinks = listOf(
-            "https://pan.baidu.com/s/17MwfLiMmMxqq2WX_tzmGSw?pwd=t9ch",
-            "https://gj5i5wsqre.feishu.cn/drive/folder/fldcnpvwVcYN4iCrUQBCPTgF25e",
-            "https://pan.quark.cn/s/bc11451cf980",
-            "https://mbd.pub/o/bread/mbd-YZiZl51u",
-            "https://drive.google.com/drive/folders/1iGSW2u_-RuAS8HxebBzV-oCOgAZnVUr5?usp=sharing"
-        )
-        ScpDialogs.showActionSheet(this, "\u9009\u62e9\u4e0b\u8f7d\u7ebf\u8def", downloadTitles) { index ->
-            Utils.openUrl(downloadLinks[index])
-        }
+    override fun onStart() {
+        super.onStart()
+        // 每次回到前台重读本地安装状态，和旧版 repeatOnLifecycle(STARTED) 里的 refresh 一致
+        updates.refresh()
     }
 
-    private fun importDetailDatabase(uri: Uri) =
-        runFileOperation("正文库已通过校验，下次冷启动时生效", "正文库导入失败") {
-            backupRepository.importDetailDatabase(uri)
+    private fun checkUpdates() {
+        if (updates.canConfirmCachedCatalog()) {
+            UpdateManager.confirmCatalogDownload(this)
+        } else {
+            updates.check(manual = true)
         }
+    }
 
     private fun backupAppData(uriTree: Uri) = runFileOperation("备份完成", "备份失败") {
         backupRepository.backupAppData(uriTree)

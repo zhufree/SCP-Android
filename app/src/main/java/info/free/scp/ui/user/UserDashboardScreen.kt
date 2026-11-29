@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DarkMode
@@ -91,7 +90,6 @@ fun UserDashboardScreen(
     onOpenReadSettings: () -> Unit,
     onOpenLocalData: () -> Unit,
     onOpenAbout: () -> Unit,
-    onOpenQuery: () -> Unit,
     onOpenOtherWork: () -> Unit,
     onOpenDonation: () -> Unit,
     onOpenMoreHistory: () -> Unit,
@@ -129,7 +127,6 @@ fun UserDashboardScreen(
                 onOpenReadSettings = onOpenReadSettings,
                 onOpenLocalData = onOpenLocalData,
                 onOpenAbout = onOpenAbout,
-                onOpenQuery = onOpenQuery,
                 onOpenOtherWork = onOpenOtherWork
             )
             if (showDonation) {
@@ -418,7 +415,6 @@ private fun EntryGrid(
     onOpenReadSettings: () -> Unit,
     onOpenLocalData: () -> Unit,
     onOpenAbout: () -> Unit,
-    onOpenQuery: () -> Unit,
     onOpenOtherWork: () -> Unit
 ) {
     val entries = buildList {
@@ -428,12 +424,11 @@ private fun EntryGrid(
         add(DashboardEntry(stringResource(R.string.me_entry_read_settings), Icons.Outlined.Tune, onOpenReadSettings))
         add(DashboardEntry(stringResource(R.string.me_entry_local_data), Icons.Outlined.Download, onOpenLocalData))
         add(DashboardEntry(stringResource(R.string.me_entry_about), Icons.Outlined.Info, onOpenAbout))
-        add(DashboardEntry(stringResource(R.string.me_entry_query), Icons.AutoMirrored.Outlined.Assignment, onOpenQuery))
         if (showOtherWork) {
             add(DashboardEntry(stringResource(R.string.me_entry_other_work), Icons.Outlined.Storefront, onOpenOtherWork))
         }
     }
-    val rows = entryRowSpans(entries.size)
+    val rows = entryRowSpans(entries.size, entryColumns(entries.size))
     val outline = MaterialTheme.colorScheme.outlineVariant
     OutlinedCard(
         modifier = Modifier
@@ -654,7 +649,6 @@ private fun UserDashboardScreenPreview() {
         onOpenReadSettings = {},
         onOpenLocalData = {},
         onOpenAbout = {},
-        onOpenQuery = {},
         onOpenOtherWork = {},
         onOpenDonation = {},
         onOpenMoreHistory = {},

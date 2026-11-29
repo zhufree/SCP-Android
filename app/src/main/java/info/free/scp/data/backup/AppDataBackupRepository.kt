@@ -6,8 +6,6 @@ import android.util.Xml
 import androidx.documentfile.provider.DocumentFile
 import androidx.room.RoomDatabase
 import info.free.scp.ScpApplication
-import info.free.scp.data.update.DETAIL_IMPORT_LOCK
-import info.free.scp.data.update.UpdateDatabases
 import info.free.scp.data.update.checkpointBeforeSwap
 import info.free.scp.data.update.copyBounded
 import info.free.scp.data.update.deleteFile
@@ -29,7 +27,6 @@ import java.io.File
 import java.io.RandomAccessFile
 
 interface AppDataBackupRepository {
-    fun importDetailDatabase(uri: Uri): Result<Unit>
     fun backupAppData(uriTree: Uri): Result<Unit>
     fun restoreAppData(uriTree: Uri): Result<Unit>
 }
@@ -45,14 +42,6 @@ class AndroidAppDataBackupRepository(
     private val pending = File(context.filesDir, "user-data.pending")
     private val working = File(context.filesDir, "user-data.working")
     private val targets = backupFilePlan.files.map { File(it.localPath) }
-
-    override fun importDetailDatabase(uri: Uri): Result<Unit> = synchronized(DETAIL_IMPORT_LOCK) {
-        runCatching {
-            requireNotNull(context.contentResolver.openInputStream(uri)) { "无法打开正文库文件" }.use {
-                UpdateDatabases(context).stageLegacyDetail(it)
-            }
-        }
-    }
 
     override fun backupAppData(uriTree: Uri): Result<Unit> = synchronized(backupLock) {
         runCatching {

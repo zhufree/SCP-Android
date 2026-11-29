@@ -64,16 +64,8 @@ object PreferenceUtil {
         return getStringValue(
             APP_SP,
             "notice",
-            "这里是公告（还没加载出来）,升级到0.2.6版本后请务必确认数据库也更新到新版本，使用旧版本数据库会导致闪退"
+            "这里是公告（还没加载出来）"
         )
-    }
-
-    fun setQueryLink(link: String) {
-        setStringValue(APP_SP, "query_link", link)
-    }
-
-    fun getQueryLink(): String {
-        return getStringValue(APP_SP, "query_link", "http://freeescp.mikecrm.com/zelnB9R")
     }
 
     fun getShowNotice(): Boolean {

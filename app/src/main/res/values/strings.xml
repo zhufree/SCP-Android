@@ -100,13 +100,6 @@
 
     <!--新的离线逻辑-->
     <string name="request_permission_notice">本APP需要申请外部存储权限用于备份数据库，导出文章图片等</string>
-    <string name="download_notice">离线文档后，无需联网即可加载文档内容，且支持全文搜索功能。\n\n
-要离线文档，首先点击左侧按钮选择线路下载数据库文件，要注意下载当前APP对应版本的数据库。\n
-下载完成后，点击右侧按钮，找到并选择刚刚下载的“scp_detail_v2.db”，校验通过后将在下次冷启动时安装并进入离线模式。也可以在“设置 → 正文分块”按需下载。\n\n
-注：1. 数据库文件不包括最近更新页面、最高评分页面。数据库文件总大小约超过500M，请在确实需要的情况下自由下载。\n
-2. 关于数据库的更新问题，请查阅“如何更新数据库”。</string>
-    <string name="backup_notice">个性化数据是APP使用过程中包括收藏夹、历史记录、选择的职位及等级积分等。备份过程中将在手机存储内创建备份文件。\n\n
-建议在每次升级APP前备份一次个性化数据。</string>
     <!--捐赠-->
     <string name="donation">支持开发者</string>
     <string name="wechat">微信</string>
@@ -188,10 +181,14 @@
     <string name="me_entry_draft">草稿箱</string>
     <string name="me_entry_game">游戏列表</string>
     <string name="me_entry_portal">传送门</string>
+    <string name="discover_game_delisted">已下架</string>
+    <string name="discover_game_platform">平台：%1$s</string>
+    <string name="discover_link_unavailable">链接不可用</string>
+    <string name="discover_no_games">暂无游戏</string>
+    <string name="discover_no_portals">暂无传送门</string>
     <string name="me_entry_read_settings">阅读设置</string>
     <string name="me_entry_local_data">本地数据</string>
     <string name="me_entry_about">app使用说明</string>
-    <string name="me_entry_query">用户问卷</string>
     <string name="me_entry_other_work">其他作品</string>
     <string name="me_history_title">浏览历史</string>
     <string name="me_history_tag">HISTORY</string>
@@ -246,6 +243,14 @@
     <string name="settings_part_not_installed">未装 · 点击安装</string>
     <string name="settings_part_action_install">安装</string>
     <string name="settings_part_action_update">更新</string>
+
+    <!--本地数据页（Compose）-->
+    <string name="local_parts_summary">下载后可离线阅读和全文搜索；最近更新、最高评分页面仍需联网。</string>
+    <string name="local_group_backup">备份个性化数据</string>
+    <string name="local_backup_create">创建备份数据</string>
+    <string name="local_backup_create_summary">收藏夹、历史记录、职位和等级积分等；建议每次升级 App 前备份</string>
+    <string name="local_backup_restore">读取备份数据</string>
+    <string name="local_backup_restore_summary">校验通过后下次冷启动时恢复</string>
     <string name="detail_more_actions">更多</string>
     <string name="dialog_input_required">请输入内容</string>
 </resources>

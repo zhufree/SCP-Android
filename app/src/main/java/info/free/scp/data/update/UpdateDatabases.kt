@@ -203,14 +203,15 @@ internal class UpdateDatabases(private val context: Context) {
             }
         } catch (failure: Exception) {
             Log.w(UPDATE_LOG, "Cold-start full detail installation failed", failure)
-            report("正文整库安装未完成，请在离线与备份页面检查或重新导入")
+            report(if (legacyDetailPending) "正文整库安装未完成，将在下次冷启动重试"
+                else "正文整库安装未完成，请在「我的 → 本地数据」下载正文分块")
         }
 
         if (detailFile.exists()) {
             DetailDatabase.ready = runCatching { probeDetail(detailFile, requireContent = false) }
                 .onFailure {
                     Log.w(UPDATE_LOG, "Detail database unavailable", it)
-                    report("本地正文库无法读取，已使用在线阅读，可重新导入正文库修复")
+                    report("本地正文库无法读取，已使用在线阅读")
                 }.isSuccess
         }
         val mode = if (DetailDatabase.ready) OFFLINE else ONLINE
@@ -253,19 +254,6 @@ internal class UpdateDatabases(private val context: Context) {
 
     private fun clearCatalogPending() {
         check(prefs.edit().remove(CATALOG_PENDING).commit()) { "无法清除目录库待安装标记" }
-    }
-
-    fun stageLegacyDetail(input: InputStream) {
-        val staged = newDatabaseTemp()
-        try {
-            copyBounded(input, staged, Long.MAX_VALUE)
-            validateFullDetail(staged)
-            checkpointBeforeSwap(staged)
-            moveFile(staged, detailSwap.staging)
-        } finally {
-            deleteSidecars(staged)
-            deleteFile(staged)
-        }
     }
 
     private fun validateFullDetail(file: File) {

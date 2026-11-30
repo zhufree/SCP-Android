@@ -70,8 +70,8 @@ object PrivateConstants {
 `app/build.gradle` 的 `defaultConfig` 中手工维护：
 
 ```
-versionCode = 31
-versionName = '0.3.5'
+versionCode = 32
+versionName = '0.3.6'
 ```
 
 当 Firebase `config/app_version` 大于 `BuildConfig.VERSION_CODE` 时，`UpdateManager.getConfig()` 显示应用内更新提示，下载地址为 `config/update_link`。

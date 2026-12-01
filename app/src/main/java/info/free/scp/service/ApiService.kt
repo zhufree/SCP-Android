@@ -31,7 +31,7 @@ interface ApiService {
     @GET("/top_rated_tale/{pageIndex}")
     suspend fun getTopRatedTale(@Path("pageIndex") pageIndex: Int): ApiBean.ApiListResponse<FeedModel>
 
-    @GET("/top_rated_goi")
+    @GET("/top_rated_goi/") // 带/：不带会 308 跳到 http
     suspend fun getTopRatedGoi(): ApiBean.ApiListResponse<FeedModel>
 
     @GET("/top_rated_wanderers/{pageIndex}")

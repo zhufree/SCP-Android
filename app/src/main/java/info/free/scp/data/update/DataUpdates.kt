@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
+import java.io.IOException
 
 private const val LAST_CHECK = "last_manifest_check"
 private const val WIFI_ONLY = "detail_wifi_only"
@@ -31,6 +32,7 @@ internal data class DataUpdateState(
     val parts: List<DetailPart> = emptyList(),
     val partActions: Map<String, PartAction> = emptyMap(),
     val fullDetail: Boolean = false,
+    val detailNeedsRebuild: Boolean = false,
     val detailInventoryUnavailable: Boolean = false,
     val legacyDetailPending: Boolean = false,
     val reinstallParts: Boolean = false,
@@ -132,6 +134,7 @@ internal class DataUpdates(private val context: Context) {
         loadCachedManifest()
         val current = checkNotNull(manifest) { "请先检查数据更新" }
         val part = current.parts.firstOrNull { it.id == partId } ?: error("清单中已没有此正文块")
+        databases.retryDetailOpen()
         publishLocalState()
         if (state.value.partActions[partId] == PartAction.SKIP) {
             status("正文块已安装")
@@ -150,6 +153,7 @@ internal class DataUpdates(private val context: Context) {
     fun installAllParts() = runOperation("正在准备下载全部正文…") {
         loadCachedManifest()
         val current = checkNotNull(manifest) { "请先检查数据更新" }
+        databases.retryDetailOpen()
         publishLocalState()
         requirePartInstallReady()
         val pending = pendingPartDownloads(current.parts, state.value.partActions)
@@ -159,21 +163,24 @@ internal class DataUpdates(private val context: Context) {
         val sources = releaseSources()
         val progress = beginTransfer(job, TransferKind.ALL_PARTS, pending.map { it.file.size })
         requirePartNetwork(network())
+        var installed = 0
         val failures = installDetailParts(pending) { index, part ->
             job.ensureActive()
             progress.startPart(index, part.label)
             downloadAndInstallPart(current, part, sources, progress, job::ensureActive)
             publishLocalState()
+            installed++
         }
         job.ensureActive()
         publishLocalState()
-        val installed = pending.size - failures.size
-        val firstFailure = failures.firstOrNull()
-        if (firstFailure == null) {
+        val failure = failures.firstOrNull { it.cause is DetailRebuildFailure } ?: failures.firstOrNull()
+        if (failure == null) {
             status("已安装全部可下载的正文块（$installed 块）")
         } else {
-            val reason = failureMessage(firstFailure.cause)
-            status("已安装 $installed 块，${failures.size} 块失败。${firstFailure.part.label}：$reason")
+            val reason = failureMessage(failure.cause)
+            val remaining = pending.size - installed - failures.size
+            val stopped = if (remaining > 0) "还有 $remaining 块未下载。" else ""
+            status("已安装 $installed 块，${failures.size} 块失败。${failure.part.label}：$reason$stopped")
             mutableState.update { it.copy(failed = true) }
         }
     }
@@ -222,7 +229,7 @@ internal class DataUpdates(private val context: Context) {
         sources: ReleaseSources,
         progress: TransferTracker,
         checkCancelled: () -> Unit
-    ) {
+    ) = duringDetailPartInstall(databases.detailNeedsRebuild) {
         requirePartNetwork(network())
         val storage = databases.detailFile.parentFile?.takeIf(File::isDirectory) ?: context.filesDir
         check(enoughPartSpace(part.file.rawSize, storage.usableSpace)) {
@@ -326,6 +333,7 @@ internal class DataUpdates(private val context: Context) {
                 parts = available?.parts.orEmpty(),
                 partActions = plan,
                 fullDetail = inventory?.fullImport == true,
+                detailNeedsRebuild = databases.detailNeedsRebuild,
                 detailInventoryUnavailable = inventory == null,
                 legacyDetailPending = databases.legacyDetailPending,
                 reinstallParts = available != null && installedParts.values.any {
@@ -374,13 +382,12 @@ internal class DataUpdates(private val context: Context) {
     }
 
     private fun failureMessage(failure: Throwable): String {
-        // Do not log signed redirect URLs from network exceptions.
-        Log.w(UPDATE_LOG, "Data update failed: ${failure.javaClass.simpleName}")
-        return when (failure) {
-            is java.io.IOException -> "数据下载或文件读写失败"
-            is IllegalArgumentException, is IllegalStateException -> failure.message ?: "数据更新失败"
-            else -> "数据更新失败"
-        }
+        val cause = if (failure is DetailRebuildFailure) failure.cause ?: failure else failure
+        val label = "Data update failed: ${cause.javaClass.simpleName}"
+        // Network errors may include signed redirect URLs.
+        if (cause is IOException || cause is ReleaseSourceFailure) Log.w(UPDATE_LOG, label)
+        else Log.w(UPDATE_LOG, label, failure)
+        return dataUpdateFailureMessage(failure)
     }
 
     private fun status(message: String) {
@@ -395,4 +402,14 @@ internal class DataUpdates(private val context: Context) {
     }
 
     private data class UpdateNetwork(val connected: Boolean, val metered: Boolean, val wifi: Boolean)
+}
+
+internal fun dataUpdateFailureMessage(failure: Throwable): String = when (failure) {
+    is DetailRebuildFailure -> failure.cause?.let { "正文库重建失败。${dataUpdateFailureMessage(it)}" }
+        ?: "正文库重建失败，请重试。"
+    is IOException -> "数据下载或文件读写失败。"
+    is IllegalArgumentException, is IllegalStateException -> failure.message
+        ?.takeIf { message -> message.any { it in '\u4e00'..'\u9fff' } }
+        ?: "数据更新失败，请重试。"
+    else -> "数据更新失败，请重试。"
 }

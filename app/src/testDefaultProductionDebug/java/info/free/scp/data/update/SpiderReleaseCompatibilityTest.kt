@@ -196,6 +196,60 @@ class SpiderReleaseCompatibilityTest {
         assertEquals(listOf(cancelled, remaining), pending())
     }
 
+    @Test fun batchStopsAfterTheFirstRebuildFailureAndKeepsTheOriginalLibrary() {
+        val parts = manifestV2.parts.take(3)
+        val old = temp.newFile("scp_detail_v2.db").apply { writeText("old body") }
+        val candidate = File(old.parentFile, "scp-update-new.db")
+        for (failedStep in listOf("download", "validate", "merge")) {
+            val attempted = mutableListOf<DetailPart>()
+            val failure = IllegalStateException("失败阶段：$failedStep")
+            val failures = installDetailParts(parts) { _, part ->
+                attempted += part
+                duringDetailPartInstall(rebuilding = true) {
+                    if (failedStep == "download") throw failure
+                    if (failedStep == "validate") throw failure
+                    withDetailPartTarget(old, ready = false, { candidate }) {
+                        it.writeText("incomplete")
+                        throw failure
+                    }
+                }
+            }
+            assertEquals(parts.take(1), attempted)
+            val rebuildFailure = failures.single().cause
+            assertTrue(rebuildFailure is DetailRebuildFailure)
+            assertSame(failure, rebuildFailure.cause)
+            assertEquals("old body", old.readText())
+        }
+    }
+
+    @Test fun batchRebuildsOnceAndMergesTheRemainingPartsIntoTheNewLibrary() {
+        val parts = manifestV2.parts.take(3)
+        val old = temp.newFile("scp_detail_v2.db").apply { writeText("old body") }
+        val candidate = File(old.parentFile, "scp-update-new.db")
+        var ready = false
+        var temporaryFiles = 0
+        val failures = installDetailParts(parts) { _, part ->
+            duringDetailPartInstall(rebuilding = !ready) {
+                withDetailPartTarget(old, ready, {
+                    temporaryFiles++
+                    candidate
+                }) { it.appendText("${part.id}\n") }
+            }
+            ready = true
+        }
+        assertTrue(failures.isEmpty())
+        assertEquals(1, temporaryFiles)
+        assertEquals(parts.map { it.id }, old.readLines())
+    }
+
+    @Test fun unexpectedLibraryMessagesUseChineseFallback() {
+        assertEquals("数据更新失败，请重试。", dataUpdateFailureMessage(IllegalStateException("Required value was null.")))
+        assertEquals("正文库重建失败。数据更新失败，请重试。",
+            dataUpdateFailureMessage(DetailRebuildFailure(IllegalStateException("Room open failed"))))
+        assertEquals("正文库重建失败。数据库 WAL 尚未写回",
+            dataUpdateFailureMessage(DetailRebuildFailure(IllegalStateException("数据库 WAL 尚未写回"))))
+    }
+
     private fun probeFullImport(file: File) {
         connect(file).use { db ->
             requireFullDetailSource(

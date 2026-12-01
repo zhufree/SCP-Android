@@ -34,6 +34,14 @@ class SettingsUpdateModelTest {
     }
 
     @Test
+    fun unreadableLibraryShowsRebuildWarningInsteadOfFullImportAndCanInstall() {
+        val state = base.copy(fullDetail = true, detailNeedsRebuild = true)
+        assertEquals(listOf(PartsBanner.REBUILD_DETAIL), partsBanners(state))
+        assertTrue(canInstallParts(state))
+        assertTrue(isPartActionEnabled(state, "c"))
+    }
+
+    @Test
     fun obsoleteManifestSuppressesReinstallBanner() {
         val state = base.copy(reinstallParts = true, obsoletePartsManifest = true)
         assertEquals(listOf(PartsBanner.OBSOLETE), partsBanners(state))

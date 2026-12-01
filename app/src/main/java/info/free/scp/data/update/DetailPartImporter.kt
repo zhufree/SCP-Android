@@ -15,7 +15,7 @@ internal data class DetailInventory(val fullImport: Boolean, val parts: Map<Stri
 internal class DetailPartImporter(private val databases: UpdateDatabases) {
 
     fun inventory(): DetailInventory =
-        if (!databases.detailFile.isFile) DetailInventory(false, emptyMap())
+        if (!databases.detailReady || !databases.detailFile.isFile) DetailInventory(false, emptyMap())
         else openSqlite(databases.detailFile).use { db ->
             if (!db.hasTable("x_part_state")) DetailInventory(true, emptyMap())
             else DetailInventory(false, db.rawQuery("SELECT part_id, parts_version, digest FROM x_part_state", null).use {

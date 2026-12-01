@@ -238,6 +238,7 @@
     <string name="settings_parts_empty">检查数据更新后可查看可下载的正文块</string>
     <string name="settings_parts_source">内容来自 SCP 基金会中文站（CC BY-SA 3.0）</string>
     <string name="settings_parts_banner_inventory_unavailable">无法读取本地正文库</string>
+    <string name="settings_parts_banner_rebuild_detail">旧正文库无法打开。安装正文块时会重试，仍打不开就删除旧库并重建。</string>
     <string name="settings_parts_banner_full_import">整库导入（未分块）</string>
     <string name="settings_parts_banner_legacy_pending">正文整库将在下次冷启动时生效</string>
     <string name="settings_parts_banner_reinstall">分块规则已更新，请重装已有正文块</string>

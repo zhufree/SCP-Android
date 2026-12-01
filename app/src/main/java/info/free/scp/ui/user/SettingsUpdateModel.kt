@@ -6,6 +6,7 @@ import info.free.scp.data.update.PartAction
 /** 正文分块分组顶部的状态横幅，顺序和条件与旧版 SettingsActivity.renderUpdates 的脚注一致。 */
 internal enum class PartsBanner {
     INVENTORY_UNAVAILABLE,
+    REBUILD_DETAIL,
     FULL_IMPORT,
     LEGACY_PENDING,
     REINSTALL,
@@ -14,7 +15,8 @@ internal enum class PartsBanner {
 
 internal fun partsBanners(state: DataUpdateState): List<PartsBanner> = listOfNotNull(
     PartsBanner.INVENTORY_UNAVAILABLE.takeIf { state.detailInventoryUnavailable },
-    PartsBanner.FULL_IMPORT.takeIf { state.fullDetail },
+    PartsBanner.REBUILD_DETAIL.takeIf { state.detailNeedsRebuild },
+    PartsBanner.FULL_IMPORT.takeIf { state.fullDetail && !state.detailNeedsRebuild },
     PartsBanner.LEGACY_PENDING.takeIf { state.legacyDetailPending },
     PartsBanner.REINSTALL.takeIf { state.reinstallParts && !state.obsoletePartsManifest },
     PartsBanner.OBSOLETE.takeIf { state.obsoletePartsManifest }

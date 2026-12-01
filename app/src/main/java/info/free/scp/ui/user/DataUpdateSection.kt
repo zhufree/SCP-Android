@@ -220,6 +220,7 @@ internal fun UpdateTransferRow(progress: TransferProgress, cancelling: Boolean, 
 internal fun PartsBannerRow(banner: PartsBanner) {
     val (icon: ImageVector, textRes) = when (banner) {
         PartsBanner.INVENTORY_UNAVAILABLE -> Icons.Outlined.Warning to R.string.settings_parts_banner_inventory_unavailable
+        PartsBanner.REBUILD_DETAIL -> Icons.Outlined.Warning to R.string.settings_parts_banner_rebuild_detail
         PartsBanner.FULL_IMPORT -> Icons.Outlined.Info to R.string.settings_parts_banner_full_import
         PartsBanner.LEGACY_PENDING -> Icons.Outlined.Info to R.string.settings_parts_banner_legacy_pending
         PartsBanner.REINSTALL -> Icons.Outlined.Warning to R.string.settings_parts_banner_reinstall

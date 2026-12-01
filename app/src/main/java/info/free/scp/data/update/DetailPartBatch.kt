@@ -10,18 +10,32 @@ internal fun pendingPartDownloads(parts: List<DetailPart>, actions: Map<String, 
 
 internal data class PartDownloadFailure(val part: DetailPart, val cause: Exception)
 
+internal class DetailRebuildFailure(cause: Exception) : IllegalStateException(cause)
+
+internal inline fun duringDetailPartInstall(rebuilding: Boolean, install: () -> Unit) {
+    try {
+        install()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        if (rebuilding) throw DetailRebuildFailure(failure)
+        throw failure
+    }
+}
+
 /** Each install commits independently. The caller rebuilds the plan from disk on retry. */
 internal fun installDetailParts(
     parts: List<DetailPart>,
     install: (index: Int, part: DetailPart) -> Unit
 ): List<PartDownloadFailure> = buildList {
-    parts.forEachIndexed { index, part ->
+    for ((index, part) in parts.withIndex()) {
         try {
             install(index + 1, part)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
             add(PartDownloadFailure(part, failure))
+            if (failure is DetailRebuildFailure) break
         }
     }
 }

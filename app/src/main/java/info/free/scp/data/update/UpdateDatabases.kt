@@ -81,6 +81,8 @@ internal class UpdateDatabases(private val context: Context) {
     private val detailSwap = DatabaseSwap(context.getDatabasePath(DETAIL_DB_NAME), context.getDatabasePath("scp_detail_v2.staging.db"))
 
     val detailFile: File get() = detailSwap.live
+    val detailReady: Boolean get() = DetailDatabase.ready
+    val detailNeedsRebuild: Boolean get() = detailFile.exists() && !detailReady
     val legacyDetailPending: Boolean get() = detailSwap.staging.isFile
 
     fun installedCatalog(): CatalogVersion? = catalogVersionAt(catalogSwap.live)
@@ -297,32 +299,35 @@ internal class UpdateDatabases(private val context: Context) {
         }
     }
 
-    fun withDetailTarget(merge: (File) -> Unit) {
-        if (detailFile.exists()) {
-            // Run Room's existing open/migration path before the independent importer writes.
-            checkNotNull(DetailDatabase.getInstance()).openHelper.writableDatabase
-            merge(detailFile)
-            runCatching { checkpointDetail(detailFile) }.onFailure {
-                Log.w(UPDATE_LOG, "Detail WAL checkpoint deferred", it)
-            }
-            return
-        }
-
-        // A failed first import must not leave an empty database in use by Room.
-        val file = newDatabaseTemp()
+    fun retryDetailOpen() = synchronized(DETAIL_IMPORT_LOCK) {
+        if (legacyDetailPending || !detailNeedsRebuild) return@synchronized
         try {
-            DetailDatabase.builder(context, file.name).setJournalMode(RoomDatabase.JournalMode.TRUNCATE).build().useRoom {
-                it.openHelper.writableDatabase
-            }
-            merge(file)
-            checkpointBeforeSwap(file)
-            deleteSidecars(file)
-            moveFile(file, detailFile)
-            DetailDatabase.ready = true
-        } finally {
-            deleteSidecars(file)
-            deleteFile(file)
+            probeDetail(detailFile, requireContent = false)
+        } catch (failure: Exception) {
+            Log.w(UPDATE_LOG, "Detail database still unavailable after retry", failure)
+            return@synchronized
         }
+        DetailDatabase.ready = true
+        PreferenceUtil.setAppMode(OFFLINE)
+    }
+
+    fun withDetailTarget(merge: (File) -> Unit) {
+        withDetailPartTarget(detailFile, detailReady, ::newDatabaseTemp) { target ->
+            if (target == detailFile) {
+                val room = DetailDatabase.getInstance() ?: error("本地正文库尚未就绪")
+                room.openHelper.writableDatabase
+                merge(target)
+                runCatching { checkpointDetail(target) }.onFailure {
+                    Log.w(UPDATE_LOG, "Detail WAL checkpoint deferred", it)
+                }
+            } else {
+                DetailDatabase.builder(context, target.name).setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
+                    .build().useRoom { it.openHelper.writableDatabase }
+                merge(target)
+                checkpointBeforeSwap(target)
+            }
+        }
+        DetailDatabase.ready = true
     }
 
     private fun checkpointDetail(file: File) {

@@ -1,7 +1,16 @@
 package info.free.scp.ui.random
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,8 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Button
@@ -48,7 +55,6 @@ fun RandomScreen(
     onAddMore: () -> Unit,
     onOpenRandom: (ScpItemModel, Int) -> Unit
 ) {
-    val listState = rememberLazyListState()
     Scaffold(
         topBar = {
             CommonTopBar(
@@ -56,44 +62,25 @@ fun RandomScreen(
                 onBackPressed = onBackPressed
             )
         },
+        bottomBar = {
+            RandomActionBar(onRefresh = onRefresh, onAddMore = onAddMore)
+        },
         containerColor = Color(ThemeUtil.containerBg)
     ) { padding ->
-        Box(
+        LazyColumn(
             modifier = Modifier
                 .padding(padding)
-                .fillMaxSize()
-        ) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                content = {
-                    itemsIndexed(randomList, key = { _, item -> normalizeLink(item.link) }) { index, item ->
-                        RandomListItem(
-                            item = item,
-                            onClick = { onOpenRandom(item, index) }
-                        )
-                    }
-                }
-            )
-            if (!listState.isScrollInProgress) {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(horizontal = 80.dp, vertical = 32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    RandomActionButton(
-                        text = "再来一组",
-                        onClick = onAddMore
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    RandomActionButton(
-                        text = "刷新",
-                        onClick = onRefresh
+                .fillMaxSize(),
+            contentPadding = PaddingValues(vertical = 3.dp),
+            content = {
+                itemsIndexed(randomList, key = { _, item -> normalizeLink(item.link) }) { index, item ->
+                    RandomListItem(
+                        item = item,
+                        onClick = { onOpenRandom(item, index) }
                     )
                 }
             }
-        }
+        )
     }
 }
 
@@ -133,20 +120,44 @@ private fun RandomListItem(
     }
 }
 
+/** 固定在底部的操作栏：不再浮在列表上遮挡内容。左“刷新”（换掉当前列表），右“再来一组”（追加）。 */
 @Composable
-private fun RandomActionButton(
-    text: String,
-    onClick: () -> Unit
-) {
-    Button(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp),
-        shape = RoundedCornerShape(32.dp),
-        onClick = onClick
-    ) {
-        Text(text = text, fontSize = 24.sp)
+private fun RandomActionBar(onRefresh: () -> Unit, onAddMore: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surface) {
+        Column {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onRefresh,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    RandomButtonContent(Icons.Outlined.Refresh, stringResource(R.string.random_refresh))
+                }
+                Button(
+                    onClick = onAddMore,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    RandomButtonContent(Icons.Outlined.Add, stringResource(R.string.random_more))
+                }
+            }
+        }
     }
+}
+
+@Composable
+private fun RandomButtonContent(icon: ImageVector, text: String) {
+    Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+    Text(text = text, fontSize = 15.sp)
 }
 
 @Preview(showBackground = true)

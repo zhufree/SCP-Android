@@ -1,24 +1,36 @@
 package info.free.scp.view.tag
 
-import android.annotation.SuppressLint
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import info.free.scp.R
 import info.free.scp.bean.ScpModel
 import info.free.scp.components.CommonTopBar
+import info.free.scp.ui.common.LazyGroupedRow
+import info.free.scp.ui.common.SectionTitleRow
+import info.free.scp.ui.common.numberedTitle
+import info.free.scp.ui.tag.otherTagsLine
 
 @Composable
 fun TagResultScreen(
@@ -29,39 +41,56 @@ fun TagResultScreen(
     onBackPressed: () -> Unit
 ) {
     val scpResult by tagViewModel.tagScpList.observeAsState()
-    Scaffold(topBar = {
-        CommonTopBar("标签：$tagName") {
-            onBackPressed()
-        }
-    }) { p ->
-        Column(
-            modifier = Modifier
-                .padding(p)
-                .padding(8.dp)
-                .fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            scpResult?.let { scpList ->
-                if (scpList.isEmpty()) {
-                    Text(
-                        text = "加载中请稍候",
-                        fontSize = 20.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(16.dp)
+    Scaffold(
+        topBar = {
+            CommonTopBar(stringResource(R.string.tag_detail_title, tagName)) {
+                onBackPressed()
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.background
+    ) { padding ->
+        val scpList = scpResult.orEmpty()
+        if (scpList.isEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                CircularProgressIndicator()
+                Text(
+                    text = stringResource(R.string.loading),
+                    modifier = Modifier.padding(top = 16.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 14.sp
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentPadding = PaddingValues(bottom = 24.dp)
+            ) {
+                item {
+                    SectionTitleRow(
+                        title = stringResource(R.string.list_total_count, scpList.size),
+                        tag = stringResource(R.string.tag_detail_en)
                     )
                 }
-                LazyVerticalGrid(
-                    GridCells.Fixed(2),
-                    contentPadding = PaddingValues(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(scpList) {
-                        TagScpCard(it, tagTextProvider(it.link)) { scp ->
-                            navigateToDetail(scp)
-                        }
+                itemsIndexed(scpList) { index, scp ->
+                    LazyGroupedRow(
+                        isFirst = index == 0,
+                        isLast = index == scpList.lastIndex,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    ) {
+                        TagScpRow(
+                            scp = scp,
+                            tagName = tagName,
+                            tagTextProvider = tagTextProvider,
+                            onClick = { navigateToDetail(scp.link) }
+                        )
                     }
                 }
             }
@@ -70,40 +99,40 @@ fun TagResultScreen(
 }
 
 @Composable
-fun TagScpCard(
+private fun TagScpRow(
     scp: ScpModel,
-    tagText: String?,
-    navigateToDetail: (link: String) -> Unit
+    tagName: String,
+    tagTextProvider: (link: String) -> String?,
+    onClick: () -> Unit
 ) {
-    Card(
-        shape = MaterialTheme.shapes.medium,
-        onClick = {
-            navigateToDetail(scp.link)
-        },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    // 按链接缓存，避免每次重组都查一次本地库
+    val otherTags = remember(scp.link, tagName) { otherTagsLine(tagTextProvider(scp.link), tagName) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.Center
     ) {
-        Column(
-            modifier = Modifier
-                .padding(8.dp)
-                .fillMaxWidth()
-        ) {
+        Text(
+            text = numberedTitle(scp.title),
+            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = 15.sp,
+            lineHeight = 21.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (otherTags.isNotEmpty()) {
             Text(
-                scp.title,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 3,
+                text = otherTags,
+                modifier = Modifier.padding(top = 2.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            if (!tagText.isNullOrEmpty()) {
-                Text(
-                    text = ("标签：" + tagText),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
         }
     }
 }

@@ -82,30 +82,6 @@ fun LatestFeedScreen(
 }
 
 @Composable
-fun TopRatedFeedScreen(
-    title: String,
-    feedList: List<FeedModel>,
-    onBackPressed: () -> Unit,
-    onOpenFeed: (FeedModel) -> Unit
-) {
-    Scaffold(
-        topBar = {
-            CommonTopBar(
-                title = title,
-                onBackPressed = onBackPressed
-            )
-        },
-        containerColor = Color(ThemeUtil.containerBg)
-    ) { padding ->
-        FeedListScreen(
-            modifier = Modifier.padding(padding),
-            feedList = feedList,
-            onOpenFeed = onOpenFeed
-        )
-    }
-}
-
-@Composable
 fun FeedListScreen(
     modifier: Modifier = Modifier,
     feedList: List<FeedModel>,

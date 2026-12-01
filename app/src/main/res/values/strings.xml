@@ -253,4 +253,35 @@
     <string name="local_backup_restore_summary">校验通过后下次冷启动时恢复</string>
     <string name="detail_more_actions">更多</string>
     <string name="dialog_input_required">请输入内容</string>
+    <!--全部标签 / 单个标签-->
+    <string name="tags_search_hint">搜索标签</string>
+    <string name="tags_search_result">找到 %1$d 个标签</string>
+    <string name="tags_search_empty">没有匹配的标签</string>
+    <string name="tags_mode_heat">按热度</string>
+    <string name="tags_mode_initial">按首字母</string>
+    <string name="tags_section_count">%1$d 个</string>
+    <string name="tag_detail_title">标签：%1$s</string>
+    <string name="tag_detail_en">DOCUMENTS</string>
+    <string name="list_total_count">共 %1$d 篇</string>
+
+    <!--最高评分页面-->
+    <string name="top_rated_section">选择榜单</string>
+    <string name="top_rated_section_en">TOP RATED</string>
+    <string name="top_rated_all_entry">全部页面</string>
+    <string name="top_rated_rank_position">第 %1$d 名</string>
+
+    <!--app使用说明-->
+    <string name="about_version">版本 %1$s</string>
+    <string name="about_latest_notice">最新公告</string>
+    <string name="about_no_notice">暂无公告</string>
+    <string name="about_intro">应用说明</string>
+    <string name="about_intro_en">ABOUT</string>
+    <string name="about_links">官网与社区</string>
+    <string name="about_links_en">LINKS</string>
+    <string name="about_legal">版权与隐私</string>
+    <string name="about_legal_en">LEGAL</string>
+
+    <!--随机页面-->
+    <string name="random_more">再来一组</string>
+    <string name="random_refresh">刷新</string>
 </resources>

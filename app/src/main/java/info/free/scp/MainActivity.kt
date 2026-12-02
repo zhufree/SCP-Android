@@ -8,6 +8,7 @@ import android.util.Log
 import android.widget.FrameLayout
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.NavigationBar
@@ -189,6 +190,9 @@ private fun MainShell(
         onTabCommitted(selectedTab)
     }
     Scaffold(
+        // 系统栏 insets 已由 keepContentInsideSystemBars 作为 padding 处理；Scaffold 默认的 safeDrawing
+        // 会在输入法动画期间读到未消费的状态栏高度，导致内容临时下移、露出白条。
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             // Material 3 默认配色：容器 surfaceContainer，选中指示 secondaryContainer
             NavigationBar {

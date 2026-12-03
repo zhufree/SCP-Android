@@ -287,6 +287,14 @@
     <string name="about_links_en">LINKS</string>
     <string name="about_legal">版权与隐私</string>
     <string name="about_legal_en">LEGAL</string>
+    <string name="about_diagnostics">诊断信息</string>
+    <string name="about_diagnostics_en">DIAGNOSTICS</string>
+    <string name="about_crash_copy">复制上次崩溃日志</string>
+    <string name="about_crash_share">分享上次崩溃日志</string>
+    <string name="about_crash_copied">已复制崩溃日志</string>
+    <string name="about_crash_share_title">分享崩溃日志</string>
+    <string name="about_crash_copy_failed">复制失败</string>
+    <string name="about_crash_share_failed">无法分享</string>
 
     <!--随机页面-->
     <string name="random_more">再来一组</string>

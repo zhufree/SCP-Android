@@ -19,12 +19,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Copyright
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.PrivacyTip
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -77,7 +79,10 @@ fun AboutAppScreen(
     onOpenQqGroup: () -> Unit,
     onOpenQqChannel: () -> Unit,
     onOpenPrivacy: () -> Unit,
-    onOpenCopyrightLink: (String) -> Unit
+    onOpenCopyrightLink: (String) -> Unit,
+    hasCrashLog: Boolean = false,
+    onCopyCrashLog: () -> Unit = {},
+    onShareCrashLog: () -> Unit = {}
 ) {
     var showCopyright by rememberSaveable { mutableStateOf(false) }
     Scaffold(
@@ -149,6 +154,20 @@ fun AboutAppScreen(
                         false,
                         onOpenPrivacy
                     )
+                }
+            }
+            if (hasCrashLog) {
+                Spacer(Modifier.height(8.dp))
+                SectionTitleRow(
+                    title = stringResource(R.string.about_diagnostics),
+                    tag = stringResource(R.string.about_diagnostics_en)
+                )
+                Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    GroupCard {
+                        LinkRow(Icons.Outlined.ContentCopy, stringResource(R.string.about_crash_copy), false, onCopyCrashLog)
+                        RowDivider()
+                        LinkRow(Icons.Outlined.Share, stringResource(R.string.about_crash_share), false, onShareCrashLog)
+                    }
                 }
             }
         }

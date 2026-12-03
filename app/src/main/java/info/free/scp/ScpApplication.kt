@@ -16,6 +16,7 @@ import info.free.scp.data.discover.AndroidDiscoverDataSource
 import info.free.scp.data.discover.DiscoverRepository
 import info.free.scp.data.update.DataUpdates
 import info.free.scp.data.update.UpdateDatabases
+import info.free.scp.util.CrashLogHandler
 import info.free.scp.util.ScpDialogs
 import info.free.scp.util.ThemeUtil
 import info.free.scp.view.base.BaseActivity
@@ -37,6 +38,7 @@ class ScpApplication : Application() {
         super.onCreate()
 
         context = applicationContext
+        CrashLogHandler.install(applicationContext)
         val startupMessages = mutableListOf<String>()
         try {
             AndroidAppDataBackupRepository(context).restoreAtColdStart(startupMessages::add)

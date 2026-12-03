@@ -238,32 +238,27 @@ object PreferenceUtil {
     private val tactical = arrayOf("实习战术反应人员", "支援战术反应人员", "一级战术反应人员", "二级战术反应人员",
             "三级战术反应人员", " 战术小组组长")
 
-    fun getJobNameByLevel(level: Int): String {
-        val job = getJob()
-        return when (job) {
-            "外勤特工" -> {
-                outer[level]
-            }
-            "机动特遣队作业员" -> {
-                specialWork[level]
-            }
-            "收容专家" -> {
-                specialist[level]
-            }
-            "研究员" -> {
-                researcher[level]
-            }
-            "安全人员" -> {
-                safer[level]
+    /** 设置页可选的职业，必须都能被 [jobNameForLevel] 识别（有单测守着）。 */
+    val jobChoices = listOf("收容专家", "研究员", "安全人员", "战术反应人员", "外勤特工", "机动特遣队作业员")
 
-            }
-            "战术反应人员" -> {
-                tactical[level]
-            }
-            else -> {
-                ""
-            }
+    fun getJobNameByLevel(level: Int): String = jobNameForLevel(getJob(), level)
+
+    /**
+     * 按已保存的职业名取职级名；未知职业或越界的 level 返回空串。
+     * 0.3.5 起设置页曾把“安全人员”“机动特遣队作业员”写成“安保人员”“机动特遣队成员”，
+     * 部分用户已保存了这两个词，所以读取时一并认，保存的值不迁移。
+     */
+    fun jobNameForLevel(job: String, level: Int): String {
+        val ranks = when (job) {
+            "外勤特工" -> outer
+            "机动特遣队作业员", "机动特遣队成员" -> specialWork
+            "收容专家" -> specialist
+            "研究员" -> researcher
+            "安全人员", "安保人员" -> safer
+            "战术反应人员" -> tactical
+            else -> return ""
         }
+        return ranks.getOrNull(level) ?: ""
     }
 
     private val jobDesc = arrayOf(R.string.job_desc_1,

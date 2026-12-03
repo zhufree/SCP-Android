@@ -27,6 +27,7 @@ import info.free.scp.ui.user.UserDashboardScreen
 import info.free.scp.ui.user.UserDashboardViewModel
 import info.free.scp.util.EventUtil
 import info.free.scp.util.NewbieManager
+import info.free.scp.util.PreferenceUtil
 import info.free.scp.util.ScpDialogs
 import info.free.scp.util.ThemeUtil
 import info.free.scp.util.ThemeUtil.DAY_THEME
@@ -168,14 +169,7 @@ class UserFragment : BaseFragment() {
     }
 
     private fun checkJob() {
-        val jobList = listOf(
-            "\u6536\u5bb9\u4e13\u5bb6",
-            "\u7814\u7a76\u5458",
-            "\u5b89\u4fdd\u4eba\u5458",
-            "\u6218\u672f\u53cd\u5e94\u4eba\u5458",
-            "\u5916\u52e4\u7279\u5de5",
-            "\u673a\u52a8\u7279\u9063\u961f\u6210\u5458"
-        )
+        val jobList = PreferenceUtil.jobChoices
         ScpDialogs.showChoice(
             requireContext(),
             "\u6b22\u8fce\u6765\u5230 SCP \u57fa\u91d1\u4f1a\uff0c${userPreferences.nickname}\uff0c\u8bf7\u9009\u62e9\u4f60\u7684\u804c\u4e1a",

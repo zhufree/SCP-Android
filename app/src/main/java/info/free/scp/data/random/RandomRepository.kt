@@ -48,41 +48,50 @@ class RoomRandomDataSource : RandomDataSource {
 
 class RandomRepository(
     private val dataSource: RandomDataSource = RoomRandomDataSource(),
-    private val batchSize: Int = DEFAULT_BATCH_SIZE,
+    val batchSize: Int = DEFAULT_BATCH_SIZE,
     private val maxRefillAttempts: Int = MAX_REFILL_ATTEMPTS
 ) {
     fun getRandomList(
         range: String,
         currentList: List<ScpItemModel> = emptyList(),
-        append: Boolean = false
+        append: Boolean = false,
+        exhaustive: Boolean = false
     ): List<ScpItemModel> {
         val previous = if (append) currentList.distinctDocuments() else emptyList()
-        return previous + loadBatch(range, previous.mapTo(mutableSetOf()) { normalizeLink(it.link) })
+        return previous + loadBatch(range, previous.mapTo(mutableSetOf()) { normalizeLink(it.link) }, exhaustive)
     }
 
-    private fun loadBatch(range: String, seen: MutableSet<String>): List<ScpItemModel> {
+    private fun loadBatch(range: String, seen: MutableSet<String>, exhaustive: Boolean): List<ScpItemModel> {
         val hideFinished = dataSource.shouldHideFinished()
         val readLinks = if (hideFinished) dataSource.getReadLinks() else emptySet()
         val result = mutableListOf<ScpItemModel>()
         var attempts = 0
-
-        while (result.size < batchSize && attempts < maxRefillAttempts) {
-            val requestedCount = batchSize - result.size
-            val candidates = dataSource.getRandomDocuments(range, requestedCount)
-            if (candidates.isEmpty()) break
-
-            candidates.forEach { document ->
+        fun collect(candidates: List<ScpItemModel>) {
+            for (document in candidates) {
+                if (result.size >= batchSize) return
                 val key = normalizeLink(document.link)
                 if (key !in readLinks && key !in seen && dataSource.hasOfflineDetail(document.link)) {
                     seen.add(key)
                     result.add(document)
                 }
             }
+        }
+
+        while (result.size < batchSize && attempts < maxRefillAttempts) {
+            val requestedCount = batchSize - result.size
+            val candidates = dataSource.getRandomDocuments(range, requestedCount)
+            if (candidates.isEmpty()) break
+
+            collect(candidates)
             attempts += 1
 
             if (candidates.size < requestedCount) break
         }
-        return result.take(batchSize)
+        // 抽样没抽到不代表没有了：把整个范围按随机顺序过一遍，凑不满才是真的到底
+        if (exhaustive && result.size < batchSize) {
+            collect(dataSource.getRandomDocuments(range, Int.MAX_VALUE))
+        }
+        return result
     }
 
     private companion object {

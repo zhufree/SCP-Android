@@ -25,6 +25,7 @@ internal sealed interface ArticleBody {
     data object Website : ArticleBody
     data class Content(val html: String, val tags: String?) : ArticleBody
     data class Message(val text: String) : ArticleBody
+    data object NotFound : ArticleBody
 }
 
 internal data class DetailUiState(
@@ -44,8 +45,51 @@ class DetailViewModel(
     internal val uiState: LiveData<DetailUiState> = _uiState
     private var articleJob: Job? = null
     private var commentJob: Job? = null
+    // 放在 ViewModel 里，页面重建（旋转屏幕等）后仍能逐层返回
+    private val backStack = ArticleBackStack()
 
-    fun setScp(link: String, knownDocument: ScpModel? = null) {
+    val canGoBack: Boolean get() = !backStack.isEmpty
+
+    fun findDocument(link: String): ScpModel? =
+        runCatching { repo.getDocumentByLink(normalizeLink(link)) }.getOrNull()
+
+    fun isCurrent(link: String): Boolean = _uiState.value?.articleKey == normalizeLink(link)
+
+    /** 本地目录里没有的站内链接，跳转前先取一次正文。 */
+    internal suspend fun lookupArticle(link: String): ArticleBody =
+        withContext(Dispatchers.IO) { readArticle(normalizeLink(link)) }
+
+    /** 点正文链接打开另一篇。[from] 是离开时的位置，[loadedBody] 是已经取到的正文。 */
+    internal fun followLink(
+        link: String,
+        from: ArticleBackEntry?,
+        knownDocument: ScpModel? = null,
+        loadedBody: ArticleBody? = null
+    ) {
+        from?.let(backStack::followLink)
+        setScp(link, knownDocument, loadedBody)
+    }
+
+    /** 上一篇/下一篇。 */
+    internal fun stepTo(link: String, from: ArticleBackEntry?, knownDocument: ScpModel? = null) {
+        from?.takeUnless { isCurrent(link) }?.let { backStack.step(it, link) }
+        setScp(link, knownDocument)
+    }
+
+    /** 返回上一层；没有历史时返回 null。 */
+    internal fun goBack(): ArticleBackEntry? {
+        val previous = backStack.pop() ?: return null
+        setScp(previous.link, previous.document)
+        return previous
+    }
+
+    internal fun currentEntry(scrollY: Int, webUrls: List<String>, webScrollY: Int): ArticleBackEntry? {
+        val state = _uiState.value ?: return null
+        if (state.articleKey.isEmpty()) return null
+        return ArticleBackEntry(state.requestedLink, state.document, scrollY, webUrls, webScrollY)
+    }
+
+    internal fun setScp(link: String, knownDocument: ScpModel? = null, loadedBody: ArticleBody? = null) {
         val key = normalizeLink(link)
         if (_uiState.value?.articleKey == key) return
         articleJob?.cancel()
@@ -56,7 +100,7 @@ class DetailViewModel(
                 runCatching { repo.getDocumentByLink(key) }.getOrNull()
             }
             updateState { copy(document = document) }
-            val body = withContext(Dispatchers.IO) { readArticle(key) }
+            val body = loadedBody ?: withContext(Dispatchers.IO) { readArticle(key) }
             updateState { copy(body = body) }
         }
     }
@@ -129,7 +173,7 @@ class DetailViewModel(
             else DetailReadResult.Missing
         when (local) {
             is DetailReadResult.Hit -> return ArticleBody.Content(local.html, local.tags)
-            DetailReadResult.NotFound -> return ArticleBody.Message("文章不存在（404）")
+            DetailReadResult.NotFound -> return ArticleBody.NotFound
             DetailReadResult.Missing, DetailReadResult.Failed -> Unit
         }
         if (!repo.isNetworkAvailable()) {
@@ -141,7 +185,7 @@ class DetailViewModel(
         }
         return when (val online = repo.loadOnlineDetail(key)) {
             is DetailReadResult.Hit -> ArticleBody.Content(online.html, online.tags)
-            DetailReadResult.NotFound -> ArticleBody.Message("文章不存在（404）")
+            DetailReadResult.NotFound -> ArticleBody.NotFound
             DetailReadResult.Missing, DetailReadResult.Failed -> ArticleBody.Website
         }
     }

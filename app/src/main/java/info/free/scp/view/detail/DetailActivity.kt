@@ -4,6 +4,7 @@ import android.content.*
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.*
@@ -41,6 +42,7 @@ import info.free.scp.bean.ScpModel
 import info.free.scp.data.detail.DetailHtmlComposer
 import info.free.scp.data.detail.DetailLinkResolver
 import info.free.scp.data.detail.DetailTitleFormatter
+import info.free.scp.data.detail.LinkTarget
 import info.free.scp.data.detail.DetailPageColors
 import info.free.scp.data.settings.DetailSettingsStore
 import info.free.scp.data.settings.PreferenceDetailSettingsStore
@@ -55,11 +57,13 @@ import info.free.scp.util.ThemeUtil.DAY_THEME
 import info.free.scp.util.ThemeUtil.NIGHT_THEME
 import info.free.scp.util.Utils
 import info.free.scp.view.base.BaseActivity
+import info.free.scp.view.random.RandomReadingQueue
 import info.free.scp.view.tag.TagDetailActivity
 import com.google.android.material.chip.Chip
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import taobe.tec.jcc.JChineseConvertor
@@ -69,6 +73,12 @@ import java.io.InputStreamReader
 
 
 class DetailActivity : BaseActivity() {
+
+    private companion object {
+        // 每次间隔 100ms
+        const val MIN_RESTORE_ATTEMPTS = 50
+        const val MAX_RESTORE_ATTEMPTS = 600
+    }
 
     private val detailSettings: DetailSettingsStore = PreferenceDetailSettingsStore()
     private val onlineModeState = mutableIntStateOf(0)
@@ -110,14 +120,24 @@ class DetailActivity : BaseActivity() {
     private var commentsRequested = false
     private var readSnackbar: Snackbar? = null
     private var currentTags: String? = null
-    private val historyList: MutableList<ScpModel> = emptyList<ScpModel>().toMutableList()
+    // 返回后要恢复到的阅读位置，0 表示不需要
+    private var pendingScrollY = 0
+    // 离线正文里打开了网页时，离开前的阅读位置；-1 表示还停在正文上
+    private var leftArticleScrollY = -1
+    // 点链接那一刻的位置：onPageStarted 来得晚时，内容高度已经变化，滚动值会被压小
+    private var linkScrollY = -1
+    private val webEntry = WebEntryBoundary()
+    private var restoredArticleScrollY = 0
+    // 返回到上一层时要续上的网页（它们已经不在 WebView 历史里了）
+    private var restoredWebUrls = emptyList<String>()
+    // 正在打开的网页；它的重定向交给 WebView，不再当成点链接
+    private var openingWebKey: String? = null
+    private var lookupJob: Job? = null
 
     private var randomIndex = 0
-    private var historyIndex = 0
     private var fullUrl = ""
     private var forceOnline = false
     private var renderedArticle = DetailUiState()
-    private var historyBack = false
 
     private var tvLoad: TextView? = null
 
@@ -154,11 +174,17 @@ class DetailActivity : BaseActivity() {
         if (readType == 1) {
             randomIndex = intent.getIntExtra("random_index", 0)
             randomLinkList = intent?.getStringArrayListExtra("random_link_list") ?: emptyList()
+            val (links, position) = RandomReadingQueue.resolve(
+                initialLink, intent.getIntExtra("random_queue_index", -1), randomLinkList, randomIndex
+            )
+            randomLinkList = links
+            randomIndex = position
             randomTitleList = intent?.getStringArrayListExtra("random_title_list") ?: emptyList()
         }
         forceOnline = intent.getBooleanExtra("forceOnline", false)
         refreshModeSubtitle()
         onBackPressedDispatcher.addCallback(this, historyBackCallback)
+        updateBackEnabled()
         initScrolling()
         initToolbar()
         initSwitchBtn()
@@ -172,7 +198,7 @@ class DetailActivity : BaseActivity() {
             if (viewModel.uiState.value?.articleKey.isNullOrEmpty()) viewModel.setScp(initialLink)
         } else {
             binding.pbLoading.visibility = VISIBLE
-            binding.webView.loadUrl(fullUrl)
+            loadWebArticle()
         }
 
         observeUiState()
@@ -191,6 +217,8 @@ class DetailActivity : BaseActivity() {
             }
             val changedArticle = state.articleKey != previous.articleKey
             if (changedArticle) {
+                cancelLookup()
+                openingWebKey = null
                 url = state.requestedLink
                 title = state.document?.title ?: state.articleKey
                 binding.tvDetailToolbar.text = title
@@ -198,9 +226,11 @@ class DetailActivity : BaseActivity() {
                 detailHtml = ""
                 onlineMode = 0
                 binding.webView.stopLoading()
+                webEntry.reset()
                 binding.webView.loadUrl("about:blank")
                 readSnackbar?.dismiss()
                 resetReadingPosition()
+                leftArticleScrollY = -1
                 clearTags()
                 resetComments()
                 binding.pbLoading.visibility = VISIBLE
@@ -209,24 +239,25 @@ class DetailActivity : BaseActivity() {
             }
             if (changedArticle || state.document != previous.document) {
                 scp = state.document
-                state.document?.let {
-                    setData(it, historyBack)
-                    historyBack = false
-                }
+                state.document?.let(::setData)
             }
             if (changedArticle || state.body != previous.body) {
                 when (val body = state.body) {
                     ArticleBody.Loading -> Unit
                     ArticleBody.Website -> {
                         onlineMode = 1
-                        binding.webView.loadUrl(fullUrl)
+                        loadWebArticle()
                     }
                     is ArticleBody.Content -> {
                         setDetail(body.html)
                         body.tags?.takeIf(String::isNotBlank)?.let(::showTag)
                     }
                     is ArticleBody.Message -> showArticleMessage(body.text)
+                    ArticleBody.NotFound -> showArticleMessage("文章不存在（404）")
                 }
+                if (state.body is ArticleBody.Content) resumeWebPages()
+                else if (state.body != ArticleBody.Loading) restoredWebUrls = emptyList()
+                if (state.body is ArticleBody.Content || state.body == ArticleBody.Website) restoreScroll()
             }
             if (state.comments != previous.comments) state.comments?.let(::showComments)
         }
@@ -247,29 +278,26 @@ class DetailActivity : BaseActivity() {
 
     private fun configureWebViewClient() {
         binding.webView.webViewClient = object : WebViewClient() {
+            // 只有 Android 7 以下走这里，分不出内嵌框架：播放器地址原样放行，免得改写后带走整页
             @Deprecated("Deprecated in Java")
             override fun shouldOverrideUrlLoading(view: WebView, requestUrl: String): Boolean {
-                Log.i("scp-detail", requestUrl)
-                Log.i("scp-detail", "onPageShouldOverrideUrlLoading")
-                if (requestUrl.startsWith(SCP_SITE_URL) and requestUrl.contains("/html/")) {
-                    return false
-                }
-                if (requestUrl.startsWith(SCP_SITE_URL)) {
-                    return false
-                }
                 if (requestUrl.contains("player.bilibili.com")) {
+                    cancelLookup()
                     return false
                 }
-                if (requestUrl == "https://www.wikidot.com/default--flow/login__LoginPopupScreen?originSiteId=530812&openerUri=https://scp-wiki-cn.wikidot.com/") {
-                    // login page is not allowed for google play
-                    if (BuildConfig.FLAVOR == "GooglePlayProduction") {
-                        return false
-                    }
-                }
+                return handleNavigation(requestUrl, isRedirect = false)
+            }
 
-                if (onlineMode == 1 || forceOnline) return false
-                viewModel.setScp(requestUrl)
-                return true
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                // 内嵌框架自己的跳转不能带走整个阅读页
+                if (!request.isForMainFrame) return false
+                val isRedirect = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && request.isRedirect
+                return handleNavigation(request.url.toString(), isRedirect)
+            }
+
+            override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                view?.let { webEntry.onVisited(url, it.copyBackForwardList().currentIndex) }
+                updateBackEnabled()
             }
 
             override fun onPageCommitVisible(view: WebView?, url: String?) {
@@ -287,7 +315,10 @@ class DetailActivity : BaseActivity() {
             override fun onReceivedHttpError(
                 view: WebView, request: WebResourceRequest, response: WebResourceResponse
             ) {
-                if (request.isForMainFrame && request.url.toString() == view.url && response.statusCode == 404) {
+                // 点链接打开的网页保留站点自己的 404 页面，只有文章本身打不开才换成应用提示
+                if (request.isForMainFrame && request.url.toString() == view.url && response.statusCode == 404 &&
+                    !hasLeftOfflineArticle() && DetailLinkResolver.toLocalLink(view.url.orEmpty()) == url
+                ) {
                     showArticleMessage("文章不存在（404）")
                 }
             }
@@ -307,6 +338,13 @@ class DetailActivity : BaseActivity() {
             }
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 super.onPageStarted(view, url, favicon)
+                // 点击位置只对紧接着的这次导航有效
+                val clickedScrollY = linkScrollY
+                linkScrollY = -1
+                if (onlineMode == 0 && !forceOnline && leftArticleScrollY < 0 && url?.startsWith("http") == true) {
+                    leftArticleScrollY = if (clickedScrollY >= 0) clickedScrollY else binding.nsvWebWrapper.scrollY
+                }
+                updateBackEnabled()
                 if (url != "about:blank") binding.pbLoading.visibility = VISIBLE
                 if (view != null && (onlineMode == 1 || (url != null && url.startsWith("http"))) && ThemeUtil.currentTheme == NIGHT_THEME) {
                     // add dark reader to online mode
@@ -353,6 +391,7 @@ class DetailActivity : BaseActivity() {
                 }
                 Log.i("scp-detail", "webView.height = ${binding.webView.height}")
                 Log.i("scp-detail", "nsv_web_wrapper.height = ${binding.nsvWebWrapper.height}")
+                updateBackEnabled()
             }
         }
     }
@@ -387,6 +426,9 @@ class DetailActivity : BaseActivity() {
         if (detailHtml.isNotEmpty() && detailSettings.hanzType == TRADITIONAL) {
             detailHtml = toTraditional(detailHtml)
         }
+        webEntry.reset()
+        leftArticleScrollY = -1
+        openingWebKey = null
 
         if (detailHtml.isEmpty()) {
             binding.pbLoading.visibility = VISIBLE
@@ -407,6 +449,7 @@ class DetailActivity : BaseActivity() {
         binding.root.setBackgroundColor(ThemeUtil.containerBg)
         binding.detailContainer.setBackgroundColor(ThemeUtil.containerBg)
         binding.refreshTheme()
+        restoredWebUrls = emptyList()
         refreshStyle()
         refreshReadBtnStatus()
         currentTags?.let(::showTag)
@@ -430,33 +473,22 @@ class DetailActivity : BaseActivity() {
             }
         }
         if (detailHtml.isEmpty() || onlineMode == 1) return
+        webEntry.reset()
+        leftArticleScrollY = -1
+        openingWebKey = null
         binding.webView.loadDataWithBaseURL(
             "file:///android_asset/", composeOfflineHtml(),
             "text/html", "utf-8", null
         )
     }
 
-    private fun setData(s: ScpModel, back: Boolean = false) {
+    private fun setData(s: ScpModel) {
         tvLoad?.text = "评论加载中..."
         viewModel.recordOpened(s.link, s.title)
         // 刷新toolbar（收藏状态
         refreshLikeState()
         // 更新标题
         supportActionBar?.setDisplayShowTitleEnabled(false)
-        if (!back) {
-            historyList.removeAll {
-                historyList.map { it.link }.contains(s.link)
-            }
-            historyList.add(s)
-            historyIndex = historyList.size - 1
-            historyBackCallback.isEnabled = historyIndex > 0
-        }
-
-//        if (newRandom) {
-//            randomList.add(s)
-//            randomIndex++
-//            newRandom = false
-//        }
         binding.tvDetailToolbar.text = s.title
         binding.tvDetailToolbar.isSelected = true
         title = s.title
@@ -502,6 +534,8 @@ class DetailActivity : BaseActivity() {
                 }
             }
         }
+        // 顶栏返回箭头和系统返回键走同一套逻辑
+        binding.detailToolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
         binding.toolbarActions.addView(actions, FrameLayout.LayoutParams(WRAP_CONTENT, MATCH_PARENT))
         refreshLikeState()
     }
@@ -509,12 +543,14 @@ class DetailActivity : BaseActivity() {
     private fun handleMenuAction(action: DetailMenuAction) {
         when (action) {
             DetailMenuAction.SWITCH_READ_MODE -> {
+                cancelLookup()
                 viewModel.rewardReadModeSwitch()
+                restoredWebUrls = emptyList()
                 if (onlineMode == 0) {
                     if (Utils.enabledNetwork(this)) {
                         binding.pbLoading.visibility = VISIBLE
                         onlineMode = 1
-                        binding.webView.loadUrl(fullUrl)
+                        loadWebArticle()
                     } else {
                         showToast("请先开启网络")
                     }
@@ -603,6 +639,9 @@ class DetailActivity : BaseActivity() {
                 startActivity(Utils.getUrlIntent("https://mbd.pub/o/bread/YZicl55u"))
             },
             onOpenLogin = {
+                cancelLookup()
+                // 登录页不是点链接打开的，点过锚点等留下的位置不能沿用
+                linkScrollY = -1
                 showToast("\u6253\u5f00\u4e86\u767b\u5f55\u9875\u9762\uff0c\u4e0d\u5de5\u4f5c\u7684\u8bdd\u53ef\u4ee5\u70b9\u51fb\u201c\u5207\u6362\u7f51\u9875\u6a21\u5f0f\u201d\u624b\u52a8\u767b\u5f55")
                 binding.webView.loadUrl("https://scp-wiki-cn.wikidot.com/scp-7616")
             },
@@ -698,7 +737,7 @@ class DetailActivity : BaseActivity() {
             0 -> {
                 scp = viewModel.getNextDocument(index, scpType)
                 scp?.let {
-                    viewModel.setScp(it.link)
+                    stepTo(it.link)
                 } ?: showToast("已经是最后一篇了")
             }
             1 -> {// 随机模式
@@ -706,7 +745,7 @@ class DetailActivity : BaseActivity() {
                 if (randomIndex + 1 in randomLinkList.indices) {
                     randomIndex += 1
                     val nextLink = randomLinkList[randomIndex]
-                    viewModel.setScp(nextLink) // TODO
+                    stepTo(nextLink) // TODO
                 } else {
                     showToast("已经是最后一篇了")
                 }
@@ -728,7 +767,7 @@ class DetailActivity : BaseActivity() {
                     else -> {
                         scp = viewModel.getPreviousDocument(index, scpType)
                         scp?.let {
-                            viewModel.setScp(it.link, it)
+                            stepTo(it.link, it)
                         }
                     }
                 }
@@ -737,7 +776,7 @@ class DetailActivity : BaseActivity() {
                 if (randomIndex - 1 >= 0) {
                     randomIndex -= 1
                     val prevLink = randomLinkList[randomIndex]
-                    viewModel.setScp(prevLink) // TODO
+                    stepTo(prevLink) // TODO
                 } else {
                     showToast("已经是第一篇了")
                 }
@@ -896,16 +935,249 @@ class DetailActivity : BaseActivity() {
         }
     }
 
+    private fun loadWebArticle() {
+        webEntry.reset()
+        binding.webView.loadUrl(fullUrl)
+    }
+
+    /** 主框架的导航。返回 false 表示交给 WebView 自己加载。 */
+    private fun handleNavigation(requestUrl: String, isRedirect: Boolean): Boolean {
+        Log.i("scp-detail", requestUrl)
+        // 用户去了别处，还在路上的查询作废；重定向不算新的操作
+        if (!isRedirect) {
+            cancelLookup()
+            rememberLinkScroll()
+        }
+        val target = DetailLinkResolver.toCanonicalUrl(requestUrl)
+        val handled = routeLink(target, isRedirect)
+        if (handled || target == requestUrl) return handled
+        // 改写过的地址不能让 WebView 按原样加载
+        openWebPage(target)
+        return true
+    }
+
+    private fun routeLink(requestUrl: String, isRedirect: Boolean): Boolean {
+        if (requestUrl.startsWith(SCP_SITE_URL) and requestUrl.contains("/html/")) {
+            return false
+        }
+        if (requestUrl.contains("player.bilibili.com")) {
+            return false
+        }
+        if (requestUrl == "https://www.wikidot.com/default--flow/login__LoginPopupScreen?originSiteId=530812&openerUri=https://scp-wiki-cn.wikidot.com/") {
+            // login page is not allowed for google play
+            if (BuildConfig.FLAVOR == "GooglePlayProduction") {
+                return false
+            }
+        }
+
+        when (val target = DetailLinkResolver.classify(requestUrl)) {
+            LinkTarget.Anchor -> return false
+            LinkTarget.Unsupported -> return true
+            is LinkTarget.External -> {
+                if (target.webUrl == requestUrl) return false
+                openWebPage(target.webUrl)
+                return true
+            }
+            LinkTarget.Site -> Unit
+        }
+        if (onlineMode == 1 || forceOnline) return false
+        if (DetailLinkResolver.toLocalLink(requestUrl) == openingWebKey) return false
+        val document = viewModel.findDocument(requestUrl)
+        when {
+            document != null -> followLink(requestUrl, document)
+            // 网页自己的重定向不是点链接，让它走完
+            isRedirect -> return false
+            else -> lookupThenFollow(requestUrl)
+        }
+        return true
+    }
+
+    private fun rememberLinkScroll() {
+        if (leftArticleScrollY < 0) linkScrollY = binding.nsvWebWrapper.scrollY
+    }
+
+    private fun openWebPage(url: String) {
+        cancelLookup()
+        // 查询完才打开的网页，以打开这一刻的位置为准
+        rememberLinkScroll()
+        openingWebKey = DetailLinkResolver.toLocalLink(url)
+        binding.webView.loadUrl(url)
+    }
+
+    /** 先查到正文再跳转；查不到就在原文之上直接打开原网页，返回栈里不会多出一层。 */
+    private fun lookupThenFollow(link: String) {
+        cancelLookup()
+        binding.pbLoading.visibility = VISIBLE
+        lookupJob = lifecycleScope.launch {
+            val body = viewModel.lookupArticle(link)
+            binding.pbLoading.visibility = GONE
+            val unavailable = body == ArticleBody.Website || body == ArticleBody.NotFound
+            if (unavailable && Utils.enabledNetwork(this@DetailActivity)) {
+                openWebPage(DetailLinkResolver.toWebUrl(link))
+            } else {
+                followLink(link, body = body)
+            }
+        }
+    }
+
+    /** 用户已经返回或去了别处，迟到的查询结果作废。 */
+    private fun cancelLookup() {
+        if (lookupJob?.isActive == true) binding.pbLoading.visibility = GONE
+        lookupJob?.cancel()
+        lookupJob = null
+    }
+
+    private fun followLink(link: String, document: ScpModel? = null, body: ArticleBody? = null) {
+        // 从查询结果进来时，当前协程就是 lookupJob，取消它不影响下面的同步代码
+        cancelLookup()
+        pendingScrollY = 0
+        val from = currentEntry()
+        if (!viewModel.isCurrent(link)) {
+            restoredWebUrls = emptyList()
+            viewModel.followLink(link, from, document, body)
+        } else if (hasLeftOfflineArticle()) {
+            // 从网页点回当前这篇：文章状态不会变，自己重新排版
+            restoredWebUrls = emptyList()
+            viewModel.followLink(link, from, document)
+            showCurrentArticle()
+        }
+        updateBackEnabled()
+    }
+
+    private fun stepTo(link: String, document: ScpModel? = null) {
+        cancelLookup()
+        pendingScrollY = 0
+        val from = currentEntry()
+        restoredWebUrls = emptyList()
+        viewModel.stepTo(link, from, document)
+        updateBackEnabled()
+    }
+
+    /** 当前这一层的位置，离开前记下来。 */
+    private fun currentEntry(): ArticleBackEntry? {
+        val scrollY = binding.nsvWebWrapper.scrollY
+        if (!hasLeftOfflineArticle()) return viewModel.currentEntry(scrollY, emptyList(), 0)
+        val (urls, currentIndex) = webHistory()
+        val trail = restoredWebUrls + webEntry.trail(urls, currentIndex)
+        return viewModel.currentEntry(leftArticleScrollY, trail, scrollY)
+    }
+
+    private fun webHistory(): Pair<List<String>, Int> {
+        val history = binding.webView.copyBackForwardList()
+        return (0 until history.size).map { history.getItemAtIndex(it).url.orEmpty() } to history.currentIndex
+    }
+
+    /** 离线正文被网页顶掉了（本地没有条目的站内链接、登录页等）。 */
+    private fun hasLeftOfflineArticle(): Boolean =
+        onlineMode == 0 && !forceOnline && detailHtml.isNotEmpty() && leftArticleScrollY >= 0
+
+    /** 在网页里点过链接，WebView 自己可以后退；只退到当前文章的网页入口。 */
+    private fun canWebGoBack(): Boolean =
+        (onlineMode == 1 || forceOnline || hasLeftOfflineArticle()) &&
+            binding.webView.url?.startsWith("http") == true && binding.webView.canGoBack() &&
+            webHistory().let { (urls, currentIndex) -> webEntry.canGoBack(urls, currentIndex) }
+
+    private fun updateBackEnabled() {
+        historyBackCallback.isEnabled = viewModel.canGoBack || restoredWebUrls.isNotEmpty() ||
+            hasLeftOfflineArticle() || canWebGoBack()
+    }
+
+    private fun loadRestoredWebPage() {
+        val target = restoredWebUrls.last()
+        restoredWebUrls = restoredWebUrls.dropLast(1)
+        webEntry.reset()
+        openWebPage(target)
+    }
+
+    /** 返回的那一层离开时停在网页上：正文排好后接着打开它。 */
+    private fun resumeWebPages() {
+        if (restoredWebUrls.isEmpty()) return
+        loadRestoredWebPage()
+        // 记住正文位置，退出网页时用
+        leftArticleScrollY = restoredArticleScrollY
+    }
+
+    /** 重新排版当前文章的离线正文。 */
+    private fun showCurrentArticle() {
+        binding.webView.stopLoading()
+        leftArticleScrollY = -1
+        resetReadingPosition()
+        refreshStyle()
+    }
+
+    /** 返回到上一层文章。 */
+    private fun restoreLevel(previous: ArticleBackEntry, sameArticle: Boolean) {
+        restoredWebUrls = previous.webUrls
+        restoredArticleScrollY = previous.scrollY
+        pendingScrollY = if (previous.webUrls.isEmpty()) previous.scrollY else previous.webScrollY
+        // 同一篇的上一层没有状态变化可等，直接重新排版
+        if (sameArticle) {
+            showCurrentArticle()
+            resumeWebPages()
+            restoreScroll()
+        }
+    }
+
+    /** 正文异步排版，等高度够了再滚回原位置；排版稳定前可能被重置，所以要连续几次都停在原处才算完。 */
+    private fun restoreScroll(attempt: Int = 0, settled: Int = 0) {
+        val target = pendingScrollY
+        if (target <= 0) return
+        val scrollView = binding.nsvWebWrapper
+        val content = scrollView.getChildAt(0) ?: return
+        val range = ReadingScroll.range(content.height + scrollView.paddingTop + scrollView.paddingBottom, scrollView.height)
+        val stayed = scrollView.scrollY == target
+        if (stayed && settled >= 2) {
+            pendingScrollY = 0
+        } else if (attempt >= MAX_RESTORE_ATTEMPTS ||
+            (attempt >= MIN_RESTORE_ATTEMPTS && binding.webView.progress >= 100)
+        ) {
+            scrollView.scrollTo(0, minOf(target, range))
+            pendingScrollY = 0
+        } else {
+            if (range >= target) scrollView.scrollTo(0, target)
+            scrollView.postDelayed({
+                if (pendingScrollY == target) restoreScroll(attempt + 1, if (stayed) settled + 1 else 0)
+            }, 100)
+        }
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        // 用户自己开始操作后不再抢滚动位置
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) pendingScrollY = 0
+        return super.dispatchTouchEvent(event)
+    }
+
     /** 站内跳转过的文章可以逐步返回；没有历史时交给系统返回（关闭页面）。 */
     private val historyBackCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
-            val previous = historyList.getOrNull(historyIndex - 1) ?: return
-            scp = previous
-            historyBack = true
-            viewModel.setScp(previous.link, previous)
-            historyList.removeAt(historyIndex - 1)
-            historyIndex--
-            isEnabled = historyIndex > 0
+            cancelLookup()
+            when {
+                canWebGoBack() -> binding.webView.goBack()
+                restoredWebUrls.isNotEmpty() && viewModel.uiState.value?.body == ArticleBody.Loading -> {
+                    // 此时加载网页会和随后到达的正文抢 WebView
+                    val (remaining, scrollY) = skipPendingWebPage(restoredWebUrls, restoredArticleScrollY)
+                    restoredWebUrls = remaining
+                    pendingScrollY = scrollY
+                }
+                restoredWebUrls.isNotEmpty() -> loadRestoredWebPage()
+                hasLeftOfflineArticle() -> {
+                    val scrollY = leftArticleScrollY
+                    showCurrentArticle()
+                    pendingScrollY = scrollY
+                    restoreScroll()
+                }
+                else -> {
+                    val article = viewModel.uiState.value?.articleKey
+                    val previous = viewModel.goBack()
+                    if (previous == null) {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                        return
+                    }
+                    restoreLevel(previous, sameArticle = viewModel.uiState.value?.articleKey == article)
+                }
+            }
+            updateBackEnabled()
         }
     }
 

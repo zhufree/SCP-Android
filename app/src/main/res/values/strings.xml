@@ -297,6 +297,4 @@
     <string name="about_crash_share_failed">无法分享</string>
 
     <!--随机页面-->
-    <string name="random_more">再来一组</string>
-    <string name="random_refresh">刷新</string>
 </resources>

@@ -1,9 +1,9 @@
 package info.free.scp.view.category
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import info.free.scp.SCPConstants
 import info.free.scp.SCPConstants.OrderType.ASC
-import info.free.scp.bean.ScpItemModel
 import info.free.scp.bean.ScpModel
 import info.free.scp.data.catalog.ScpCatalogRepository
 import info.free.scp.data.random.RandomRepository
@@ -11,6 +11,7 @@ import info.free.scp.data.reading.ReadingListRepository
 import info.free.scp.data.settings.InteractionPointsStore
 import info.free.scp.data.settings.PreferenceSettingsStore
 import info.free.scp.ui.category.ScpDocumentStatus
+import info.free.scp.view.random.RandomListLoader
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,11 +23,6 @@ data class CategoryListUiState(
     val scrollToTopSignal: Int = 0
 )
 
-data class RandomListUiState(
-    val documents: List<ScpItemModel> = emptyList(),
-    val initialized: Boolean = false
-)
-
 class GroupViewModel : ViewModel() {
     private val catalogRepository = ScpCatalogRepository()
     private val randomRepository = RandomRepository()
@@ -34,8 +30,7 @@ class GroupViewModel : ViewModel() {
     private val interactionPoints: InteractionPointsStore = PreferenceSettingsStore()
     private val _categoryUiState = MutableStateFlow(CategoryListUiState())
     val categoryUiState: StateFlow<CategoryListUiState> = _categoryUiState.asStateFlow()
-    private val _randomUiState = MutableStateFlow(RandomListUiState())
-    val randomUiState: StateFlow<RandomListUiState> = _randomUiState.asStateFlow()
+    val randomList = RandomListLoader(randomRepository, viewModelScope)
     private var currentQuery = CategoryQuery()
 
     fun loadDocuments(saveType: Int, groupIndex: Int = -1, extraType: String = "") {
@@ -76,19 +71,6 @@ class GroupViewModel : ViewModel() {
 
     fun rewardDocumentOpen() {
         interactionPoints.increasePoints(2)
-    }
-
-    fun refreshRandomList(range: String, add: Boolean = false) {
-        val currentState = _randomUiState.value
-        if (add && !currentState.initialized) return
-        _randomUiState.value = RandomListUiState(
-            documents = randomRepository.getRandomList(
-                range = range,
-                currentList = currentState.documents,
-                append = add
-            ),
-            initialized = true
-        )
     }
 
     private fun updateDocuments() {

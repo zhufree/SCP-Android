@@ -26,32 +26,40 @@ class RandomActivity : BaseActivity() {
             else -> ""
         }
 
+    private companion object {
+        const val DETAIL_WINDOW = 500
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         randomType = intent.getIntExtra("random_type", 0)
         val title = intent.getStringExtra("random_title") ?: "随机"
         setContent {
-            val randomState by vm.randomUiState.collectAsState()
+            val randomState by vm.randomList.state.collectAsState()
             val randomList = randomState.documents
             LaunchedEffect(randomRange) {
-                vm.refreshRandomList(randomRange)
+                vm.randomList.start(randomRange)
             }
             MainTheme {
                 RandomScreen(
                     title = title,
                     randomList = randomList,
                     onBackPressed = { finish() },
-                    onRefresh = { vm.refreshRandomList(randomRange) },
-                    onAddMore = { vm.refreshRandomList(randomRange, true) },
+                    onLoadMore = vm.randomList::loadMore,
                     onOpenRandom = { scp, index ->
-                        val randomLinkList = ArrayList(randomList.map { it.link })
-                        val randomTitleList = ArrayList(randomList.map { it.title })
+                        // 列表会一直增长：完整列表走进程内队列，Intent 只带附近一段兜底，避免超出传输上限
+                        RandomReadingQueue.links = randomList.map { it.link }
+                        val start = (index - DETAIL_WINDOW).coerceAtLeast(0)
+                        val window = randomList.subList(start, minOf(index + DETAIL_WINDOW, randomList.size))
+                        val randomLinkList = ArrayList(window.map { it.link })
+                        val randomTitleList = ArrayList(window.map { it.title })
                         startActivity(
                             Intent(this, DetailActivity::class.java)
                                 .putExtra("link", scp.link)
                                 .putExtra("title", scp.title)
                                 .putExtra("read_type", 1)
-                                .putExtra("random_index", index)
+                                .putExtra("random_index", index - start)
+                                .putExtra("random_queue_index", index)
                                 .putStringArrayListExtra("random_link_list", randomLinkList)
                                 .putStringArrayListExtra("random_title_list", randomTitleList)
                         )

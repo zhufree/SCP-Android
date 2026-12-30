@@ -112,6 +112,28 @@ class RandomRepositoryTest {
         assertEquals(listOf("first", "second", "third"), result.map { it.title })
     }
 
+    @Test
+    fun appendingStopsWhenNothingNewIsLeft() {
+        val existing = document("/scp-1", "first")
+        val source = FakeRandomDataSource(batches = listOf(listOf(document("/scp-1", "again"))))
+
+        val result = RandomRepository(source).getRandomList("", listOf(existing), append = true)
+
+        assertEquals(listOf("first"), result.map { it.title })
+    }
+
+    @Test
+    fun exhaustiveLoadFindsWhatSamplingMissed() {
+        val source = FakeRandomDataSource(batches = listOf(
+            listOf(document("/scp-1", "again")),
+            listOf(document("/scp-1", "again"), document("/scp-2", "second"))
+        ))
+        val result = RandomRepository(source, batchSize = 1, maxRefillAttempts = 1)
+            .getRandomList("", listOf(document("/scp-1", "first")), append = true, exhaustive = true)
+
+        assertEquals(listOf("first", "second"), result.map { it.title })
+    }
+
     private fun document(link: String, title: String): ScpItemModel {
         return ScpItemModel().apply {
             this.link = link
